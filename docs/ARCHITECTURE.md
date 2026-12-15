@@ -64,6 +64,8 @@ contain compression algorithms.
 - `settings_service.py` — `SettingsService`: JSON-backed persistence in
   `data/settings.json` for genuinely implemented settings only (theme,
   default output directory, window geometry memory). Qt-free.
+- `folder_scanner.py` — `FolderScanner`: iterative folder discovery (recursive toggle, no symlink following, per-dir error capture, dedupe).
+- `batch_processor.py` — `BatchProcessor`: sequential engine driver with cancel event, retry-failed, `BatchSummary` stats.
 - `file_scanner.py` — `FileScanner`: validates selected files and extracts
   metadata. Checks existence, directory-ness, emptiness, readability and
   extension, then verifies magic-byte signatures (JPEG `FF D8 FF`, PNG

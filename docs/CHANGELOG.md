@@ -1,5 +1,33 @@
 # Changelog
 
+## [Unreleased] — Phase 06: Batch Processing, Folder Import & Job Management
+
+### Added
+
+- `FileJob`/`JobStatus`/`BatchSummary` models (`app/models/batch.py`).
+- `FolderScanner` (`app/services/folder_scanner.py`): iterative `scandir`
+  discovery, recursive toggle, no symlink following, per-directory error
+  capture, duplicate-path dedupe, unsupported-file skip reporting.
+- `BatchProcessor` (`app/services/batch_processor.py`): sequential
+  processing via the real `ImageEngine` (Standard/Custom/Target modes),
+  per-file failure isolation, `threading.Event` cancellation between
+  files, `retry_failed`, accurate `BatchSummary` stats.
+- `BatchWorker` + `FolderScanWorker` (QRunnable): batch compression and
+  folder scanning off the GUI thread with progress/attempt/file signals.
+- Image page batch UI: Add Folder (multi-select), recursive checkbox,
+  output-layout combo (single folder / preserve structure), job table
+  (file/format/size/status/output/saved/error), Start/Cancel/Retry
+  Failed/Clear Completed controls, batch summary with totals and elapsed.
+- `FileDropZone` folder-drop support (`allow_folders`, `folders_dropped`).
+- 14 new tests (`tests/test_batch.py`).
+
+### Notes
+
+- Pause/Resume intentionally omitted — the engine cannot pause mid-file
+  safely; documented limitation.
+- Cancellation is cooperative: the in-flight file finishes, pending jobs
+  are marked Cancelled.
+
 ## [Unreleased] — Phase 05: Smart Target File Size Compression
 
 ### Added

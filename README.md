@@ -16,7 +16,7 @@ later phases will extend with real compression features.
 All processing will run **fully offline**. No cloud service, online API,
 account system, or internet connection is required.
 
-> **Status:** Phase 05 complete — real image compression (JPG/JPEG, PNG,
+> **Status:** Phase 06 complete — batch image processing with folder import, job management and cancellation added on top of the Phase 05 target-size engine. Phase 05 complete — real image compression (JPG/JPEG, PNG,
 > WebP, AVIF) plus **Smart Target File Size** mode: specify a size in
 > KB/MB and the engine binary-searches quality to hit it (or honestly
 > reports Best Possible). PDF compression is not implemented yet; its
@@ -103,6 +103,7 @@ and do not require a visible display.
   format (Original/JPG/PNG/WebP/AVIF), mode (Standard / Custom quality /
   Target File Size in KB or MB) → compress off the UI thread with live
   progress → summary + open-folder.
+- Batch processing: multi-file/multi-folder import (recursive option), job table with per-file status, Start/Cancel/Retry Failed/Clear Completed, single-folder or mirror-structure output.
 - Smart target-size search: bounded binary search over quality measuring
   real encoded sizes; PNG uses max-effort lossless; unreachable targets
   are reported honestly as "Best Possible", already-small files as

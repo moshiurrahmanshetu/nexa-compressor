@@ -50,28 +50,37 @@
 - Target settings (KB/MB, min/max quality, attempt budget) + validation.
 - UI target controls, attempt-level progress, target-aware summary.
 
-## Phase 06 — Core domain models & services skeleton
+## Phase 06 — Batch processing, folder import & job management ✅
+
+- `FileJob`/`JobStatus`/`BatchSummary` models; `FolderScanner`;
+  `BatchProcessor` (sequential, cancellable, retry-failed); batch +
+  folder-scan QRunnable workers.
+- Image page: folder import (multi-select, recursive), job table,
+  Start/Cancel/Retry/Clear controls, single-folder vs mirror output.
+- 14 batch tests.
+
+## Phase 07 — Core domain models & services skeleton
 
 - Data models: compression job, file item, result, settings.
 - Service interfaces for image/PDF engines (no engine code yet).
 - SQLite schema for history/settings (infrastructure layer).
 
-## Phase 07 — PDF compression engine
+## Phase 08 — PDF compression engine
 
 - PDF optimization pipeline behind the same service interface.
 - Unit tests with fixture PDFs.
 
-## Phase 08 — Smart compression refinements
+## Phase 09 — Smart compression refinements
 
 - Smart mode (auto quality selection) and target file size (KB/MB).
 - UI already exposes the disabled Target File Size radio — enable it here.
 
-## Phase 09 — Batch processing & folder scanning
+## Phase 10 — Batch processing & folder scanning
 
 - Real processing UI wiring, queue management, cancellation,
   per-file error handling.
 
-## Phase 10 — Hardening, packaging & release
+## Phase 11 — Hardening, packaging & release
 
 - Performance pass, edge-case tests, PyInstaller packaging for Windows,
   user guide finalization.

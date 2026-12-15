@@ -58,12 +58,16 @@ cannot be resized below 1000×650 px.
   images to JPG. **Target File Size** mode lets you enter a size in KB or MB
   plus min/max quality — the engine searches for the highest quality that
   fits (PNG stays lossless and may report "Best Possible" honestly).
-  Press **Start Compression** — a progress bar shows the current file and
+  Press **Start Batch** — a progress bar shows the current file and
   each encoding attempt; when done, a summary reports successes/failures,
   space saved, target vs actual size and quality used, and
   **Open Output Folder** launches Explorer. Files are written as
   `name_compressed.ext` (with `_1`, `_2`… if needed) — originals are never
-  modified or overwritten.
+  modified or overwritten. Use **Add Folder** (multi-select) plus the
+  *Include subfolders* checkbox to import whole directories; the **Batch
+  Jobs** table tracks each file. **Cancel** stops pending work (the
+  current file finishes), **Retry Failed** re-queues failures, and
+  **Preserve folder structure** mirrors source subfolders in the output.
 - **PDF Compressor:** same selection/validation UI, but compression is not
   implemented yet — *Start Compression* stays disabled.
 - **Settings:** change theme, set a default output directory, and choose

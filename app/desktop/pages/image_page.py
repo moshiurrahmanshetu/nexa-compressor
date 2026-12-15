@@ -12,20 +12,26 @@ from pathlib import Path
 from PySide6.QtCore import QUrl, Qt
 from PySide6.QtGui import QColor, QDesktopServices
 from PySide6.QtWidgets import (
+    QAbstractItemView,
+    QCheckBox,
     QComboBox,
     QDoubleSpinBox,
     QFrame,
     QHBoxLayout,
+    QHeaderView,
     QLabel,
     QLineEdit,
     QProgressBar,
     QPushButton,
     QRadioButton,
     QSpinBox,
+    QTableWidget,
+    QTableWidgetItem,
     QVBoxLayout,
     QWidget,
 )
 
+from app.desktop.batch_worker import BatchWorker, FolderScanWorker
 from app.desktop.components.drop_zone import FileDropZone
 from app.desktop.compression_worker import CompressionWorker
 from app.desktop.pages.base_page import BasePage
@@ -34,8 +40,10 @@ from app.engines.image_engine import (
     ImageCompressionSettings,
     ImageEngine,
 )
+from app.models.batch import FileJob, JobStatus
 from app.models.compression import CompressionResult, CompressionStatus
 from app.models.file_info import FileCategory
+from app.services.batch_processor import BatchProcessor
 from app.services.settings_service import SettingsService
 from app.utils.formatting import human_readable_size
 from app.utils.logging import get_logger
@@ -65,6 +73,10 @@ class ImagePage(BasePage):
         self._settings = settings
         self._bg_color = QColor("#FFFFFF")
         self._worker = None
+        self._batch_worker = None
+        self._jobs: list[FileJob] = []
+        self._job_rows: dict[str, int] = {}
+        self._last_results: list[CompressionResult] = []
         self._build()
         self._update_start_state()
 
@@ -84,9 +96,32 @@ class ImagePage(BasePage):
                 "Images (*.jpg *.jpeg *.png *.webp *.avif);;All Files (*)"
             ),
             expected_category=FileCategory.IMAGE,
+            allow_folders=True,
         )
         self.drop_zone.results_changed.connect(self._on_results_changed)
+        self.drop_zone.folders_dropped.connect(self._on_folders_dropped)
         layout.addWidget(self.drop_zone)
+
+        # --- Import controls -------------------------------------------
+        import_row = QHBoxLayout()
+        import_row.setSpacing(10)
+        add_folder_btn = QPushButton("Add Folder…")
+        add_folder_btn.setObjectName("ghostButton")
+        add_folder_btn.clicked.connect(self._add_folders_dialog)
+        import_row.addWidget(add_folder_btn)
+
+        self.recursive_check = QCheckBox("Include subfolders (recursive)")
+        self.recursive_check.setChecked(True)
+        import_row.addWidget(self.recursive_check)
+
+        import_row.addSpacing(16)
+        import_row.addWidget(QLabel("Output layout:"))
+        self.org_combo = QComboBox()
+        self.org_combo.addItem("Single output folder", False)
+        self.org_combo.addItem("Preserve folder structure", True)
+        import_row.addWidget(self.org_combo)
+        import_row.addStretch(1)
+        layout.addLayout(import_row)
 
         formats_hint = QLabel(
             "Supported formats: JPG, JPEG, PNG, WebP, AVIF"
@@ -260,19 +295,64 @@ class ImagePage(BasePage):
         )
         layout.addWidget(self.progress_frame)
 
-        # --- Start button ------------------------------------------------
-        start_row = QHBoxLayout()
-        start_row.addStretch(1)
+        # --- Batch job table ---------------------------------------------
+        jobs_label = QLabel("Batch Jobs")
+        jobs_label.setObjectName("cardTitle")
+        jobs_label.setStyleSheet("font-size: 15px;")
+        layout.addWidget(jobs_label)
 
-        self.start_button = QPushButton("Start Compression")
+        self.job_table = QTableWidget(0, 7)
+        self.job_table.setHorizontalHeaderLabels(
+            ["File", "Format", "Size", "Status", "Output", "Saved", "Error"]
+        )
+        self.job_table.setMinimumHeight(140)
+        self.job_table.setMaximumHeight(240)
+        self.job_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.job_table.setSelectionBehavior(
+            QAbstractItemView.SelectionBehavior.SelectRows
+        )
+        self.job_table.verticalHeader().setVisible(False)
+        self.job_table.horizontalHeader().setSectionResizeMode(
+            0, QHeaderView.ResizeMode.Stretch
+        )
+        for col in range(1, 7):
+            self.job_table.horizontalHeader().setSectionResizeMode(
+                col, QHeaderView.ResizeMode.ResizeToContents
+            )
+        layout.addWidget(self.job_table)
+
+        # --- Batch controls ----------------------------------------------
+        controls_row = QHBoxLayout()
+        controls_row.setSpacing(8)
+
+        self.start_button = QPushButton("Start Batch")
         self.start_button.setObjectName("primary")
         self.start_button.setEnabled(False)
         self.start_button.setToolTip(
-            "Select at least one valid image to enable compression."
+            "Add at least one valid image to enable compression."
         )
         self.start_button.clicked.connect(self._start_compression)
-        start_row.addWidget(self.start_button)
-        layout.addLayout(start_row)
+        controls_row.addWidget(self.start_button)
+
+        self.cancel_button = QPushButton("Cancel")
+        self.cancel_button.setObjectName("ghostButton")
+        self.cancel_button.setEnabled(False)
+        self.cancel_button.clicked.connect(self._cancel_batch)
+        controls_row.addWidget(self.cancel_button)
+
+        self.retry_button = QPushButton("Retry Failed")
+        self.retry_button.setObjectName("ghostButton")
+        self.retry_button.setEnabled(False)
+        self.retry_button.clicked.connect(self._retry_failed)
+        controls_row.addWidget(self.retry_button)
+
+        self.clear_completed_button = QPushButton("Clear Completed")
+        self.clear_completed_button.setObjectName("ghostButton")
+        self.clear_completed_button.clicked.connect(self._clear_completed)
+        controls_row.addWidget(self.clear_completed_button)
+
+        controls_row.addStretch(1)
+        layout.addLayout(controls_row)
 
         self.phase_note = QLabel(
             "Only files marked Valid are processed; invalid entries are "
@@ -307,24 +387,29 @@ class ImagePage(BasePage):
                     item.setEnabled(False)
 
     def _on_results_changed(self, _results: list) -> None:
-        self._update_start_state()
+        self._sync_jobs()
 
     def _update_start_state(self) -> None:
-        has_valid = bool(self.drop_zone.valid_files)
+        has_pending = any(j.status == JobStatus.PENDING for j in self._jobs)
         settings_ok = True
         if self.mode_target.isChecked():
             settings_ok = self._build_settings().validate() is None
-        enabled = has_valid and settings_ok
-        self.start_button.setEnabled(enabled)
-        if enabled:
+        running = self._batch_worker is not None
+        self.start_button.setEnabled(has_pending and settings_ok and not running)
+        self.cancel_button.setEnabled(running)
+        self.retry_button.setEnabled(
+            any(j.status == JobStatus.FAILED for j in self._jobs)
+            and not running
+        )
+        if self.start_button.isEnabled():
             self.start_button.setToolTip("")
-        elif has_valid:
+        elif has_pending:
             self.start_button.setToolTip(
                 "Fix the target size settings to enable compression."
             )
         else:
             self.start_button.setToolTip(
-                "Select at least one valid image to enable compression."
+                "Add at least one valid image to enable compression."
             )
 
     def _on_mode_changed(self) -> None:
@@ -395,9 +480,172 @@ class ImagePage(BasePage):
             max_quality=self.target_max_q.value(),
         )
 
+    # ------------------------------------------------------------------
+    # Batch job management
+    # ------------------------------------------------------------------
+    @staticmethod
+    def _job_key(path: Path) -> str:
+        import os
+
+        try:
+            return os.path.normcase(str(path.resolve()))
+        except OSError:
+            return os.path.normcase(str(path))
+
+    def _sync_jobs(self) -> None:
+        """Mirror VALID drop-zone results into the batch job list.
+
+        Pending file-origin jobs whose files left the selection are
+        removed; folder-imported and finished jobs are preserved.
+        """
+        valid_keys = {
+            self._job_key(r.path)
+            for r in self.drop_zone.results
+            if r.is_valid
+        }
+        self._jobs = [
+            j
+            for j in self._jobs
+            if not (
+                j.origin == "file"
+                and j.status == JobStatus.PENDING
+                and self._job_key(j.path) not in valid_keys
+            )
+        ]
+        existing = {self._job_key(j.path) for j in self._jobs}
+        for result in self.drop_zone.results:
+            if not result.is_valid:
+                continue
+            key = self._job_key(result.path)
+            if key in existing:
+                continue
+            job = FileJob(path=result.path, rel_parent=None, origin="file")
+            self._jobs.append(job)
+            existing.add(key)
+        self._refresh_all_job_rows()
+        self._update_start_state()
+
+    def _on_folders_dropped(self, folders: list) -> None:
+        self._scan_folders(list(folders))
+
+    def _add_folders_dialog(self) -> None:
+        from PySide6.QtWidgets import QFileDialog
+
+        folders, _ = QFileDialog.getOpenFileNames(
+            self,
+            "Select Folders",
+            "",
+            "Folders (*)",
+            options=__import__(
+                "PySide6.QtWidgets", fromlist=["QFileDialog"]
+            ).QFileDialog.Option.ShowDirsOnly
+            | __import__(
+                "PySide6.QtWidgets", fromlist=["QFileDialog"]
+            ).QFileDialog.Option.DontResolveSymlinks,
+        )
+        if folders:
+            self._scan_folders([Path(f) for f in folders])
+
+    def _scan_folders(self, folders: list) -> None:
+        worker = FolderScanWorker(folders, self.recursive_check.isChecked())
+        worker.signals.finished.connect(self._on_folder_scan_done)
+        worker.signals.failed.connect(
+            lambda m: self.status_label.setText(f"Folder scan failed: {m}")
+        )
+        from PySide6.QtCore import QThreadPool
+
+        QThreadPool.globalInstance().start(worker)
+        self.status_label.setText("Scanning folders…")
+        self.status_label.setVisible(True)
+
+    def _on_folder_scan_done(self, pairs: list) -> None:
+        added = 0
+        existing = {self._job_key(j.path) for j in self._jobs}
+        for path, rel_parent in pairs:
+            key = self._job_key(path)
+            if key in existing:
+                continue
+            job = FileJob(path=path, rel_parent=rel_parent, origin="folder")
+            self._jobs.append(job)
+            self._upsert_job_row(job)
+            existing.add(key)
+            added += 1
+        self.status_label.setText(f"Folder scan complete — {added} file(s) added.")
+        self._update_start_state()
+
+    def _job_output_dir_for(self, job: FileJob) -> Path | None:
+        out_text = self.output_edit.text().strip()
+        base = Path(out_text) if out_text else (
+            Path(self._settings.output_dir) if self._settings and self._settings.output_dir else None
+        )
+        if base is None:
+            return None
+        mirror = bool(self.org_combo.currentData())
+        if mirror and job.rel_parent is not None:
+            return base / job.rel_parent
+        return base
+
+    # ------------------------------------------------------------------
+    # Job table
+    # ------------------------------------------------------------------
+    _STATUS_COLORS = {
+        JobStatus.PENDING: "#8b919c",
+        JobStatus.PROCESSING: "#5f7fc4",
+        JobStatus.COMPLETED: "#2e8b57",
+        JobStatus.FAILED: "#c0392b",
+        JobStatus.CANCELLED: "#b8860b",
+        JobStatus.SKIPPED: "#b8860b",
+    }
+
+    def _upsert_job_row(self, job: FileJob) -> None:
+        key = self._job_key(job.path)
+        row = self._job_rows.get(key)
+        if row is None:
+            row = self.job_table.rowCount()
+            self.job_table.insertRow(row)
+            self._job_rows[key] = row
+        cells = [
+            job.name,
+            job.path.suffix.lstrip(".").upper() or "—",
+            "—",
+            job.status.value,
+            "—",
+            "—",
+            job.message or "—",
+        ]
+        for col, text in enumerate(cells):
+            item = QTableWidgetItem(text)
+            if col == 3:
+                from PySide6.QtGui import QBrush, QColor
+
+                item.setForeground(
+                    QBrush(QColor(self._STATUS_COLORS.get(job.status, "#8b919c")))
+                )
+            self.job_table.setItem(row, col, item)
+        if job.result and job.result.success:
+            out_item = self.job_table.item(row, 4)
+            if out_item and job.result.output_path:
+                out_item.setText(job.result.output_path.name)
+            size_item = self.job_table.item(row, 2)
+            if size_item:
+                size_item.setText(human_readable_size(job.result.original_size))
+            saved_item = self.job_table.item(row, 5)
+            if saved_item:
+                saved_item.setText(human_readable_size(job.result.bytes_saved))
+
+    def _refresh_all_job_rows(self) -> None:
+        self.job_table.setRowCount(0)
+        self._job_rows.clear()
+        for job in self._jobs:
+            self._upsert_job_row(job)
+
+    # ------------------------------------------------------------------
+    # Batch run
+    # ------------------------------------------------------------------
     def _start_compression(self) -> None:
-        files = self.drop_zone.valid_files
-        if not files:
+        self._sync_jobs()
+        pending = [j for j in self._jobs if j.status == JobStatus.PENDING]
+        if not pending:
             return
 
         settings = self._build_settings()
@@ -407,56 +655,105 @@ class ImagePage(BasePage):
             self.status_label.setVisible(True)
             return
 
+        # Per-file output dirs are resolved by BatchProcessor via rel_parent;
+        # the page-level output_edit is the base. Pass base dir only.
         out_text = self.output_edit.text().strip()
-        output_dir = Path(out_text) if out_text else None
+        base_out = Path(out_text) if out_text else None
+        if base_out is None and self._settings and self._settings.output_dir:
+            base_out = Path(self._settings.output_dir)
 
         self.start_button.setEnabled(False)
+        self.cancel_button.setEnabled(True)
+        self.retry_button.setEnabled(False)
         self.progress_frame.setVisible(True)
         self.progress_bar.setVisible(True)
-        self.progress_bar.setRange(0, len(files))
+        self.progress_bar.setRange(0, len(pending))
         self.progress_bar.setValue(0)
         self.status_label.setVisible(True)
         self.summary_label.setVisible(False)
         self.open_folder_button.setVisible(False)
-        self._last_results: list[CompressionResult] = []
+        self._last_results = []
+        self._run_jobs = pending
 
-        worker = CompressionWorker(files, settings, output_dir)
+        worker = BatchWorker(
+            self._jobs, settings, base_out, self.org_combo.currentData()
+        )
         worker.signals.progress.connect(self._on_progress)
         worker.signals.attempt.connect(self._on_attempt)
-        worker.signals.finished.connect(self._on_finished)
+        worker.signals.file_done.connect(self._on_file_done)
+        worker.signals.finished.connect(self._on_batch_finished)
         worker.signals.failed.connect(self._on_worker_failed)
-        self._worker = worker
+        self._batch_worker = worker
+        self._update_start_state()
         from PySide6.QtCore import QThreadPool
 
         QThreadPool.globalInstance().start(worker)
-        logger.info("Image compression started for %d file(s)", len(files))
+        logger.info("Batch started: %d pending job(s)", len(pending))
 
     def _on_progress(self, done: int, total: int, name: str) -> None:
         self.progress_bar.setValue(done)
         self.status_label.setText(f"Processing {done + 1} of {total}: {name}")
 
-    def _on_attempt(self, attempt: int, quality, size: int) -> None:
+    def _on_attempt(self, attempt: int, quality, size: int, name: str = "") -> None:
         q_text = f"q={quality}" if quality is not None else "lossless"
         self.status_label.setText(
-            f"Attempt {attempt}: {q_text} → {human_readable_size(size)}"
+            f"{name} — attempt {attempt}: {q_text} → "
+            f"{human_readable_size(size)}"
         )
 
-    def _on_finished(self, results: list) -> None:
-        self._last_results = results
+    def _on_file_done(self, job: FileJob) -> None:
+        self._upsert_job_row(job)
+
+    def _cancel_batch(self) -> None:
+        if self._batch_worker is not None:
+            self._batch_worker.cancel()
+            self.status_label.setText("Cancelling…")
+
+    def _retry_failed(self) -> None:
+        count = BatchProcessor().retry_failed(self._jobs)
+        if count:
+            self._refresh_all_job_rows()
+            self._update_start_state()
+            self.status_label.setText(f"{count} failed job(s) queued for retry.")
+
+    def _clear_completed(self) -> None:
+        removable = {
+            self._job_key(j.path)
+            for j in self._jobs
+            if j.status in (JobStatus.COMPLETED, JobStatus.CANCELLED)
+        }
+        if not removable:
+            return
+        self._jobs = [j for j in self._jobs if self._job_key(j.path) not in removable]
+        self._refresh_all_job_rows()
+        self._update_start_state()
+
+    def _on_batch_finished(self, summary) -> None:
+        self._batch_worker = None
+        # Results from this run only (tests/consumers rely on it).
+        run_jobs = getattr(self, "_run_jobs", self._jobs)
+        self._last_results = [
+            j.result for j in run_jobs if j.result is not None
+        ]
+        results = [r for r in self._last_results if r is not None]
         ok = [r for r in results if r.success]
         failed = [r for r in results if not r.success]
 
-        orig = sum(r.original_size for r in results)
-        out = sum(r.output_size for r in ok)
-        saved = sum(r.bytes_saved for r in ok)
-
         lines = [
-            f"Processed {len(results)} file(s): {len(ok)} succeeded, "
-            f"{len(failed)} failed.",
-            f"Original: {human_readable_size(orig)}  →  "
-            f"Output: {human_readable_size(out)}  "
-            f"(saved {human_readable_size(max(saved, 0))}).",
+            f"Batch finished: {summary.completed} succeeded, "
+            f"{summary.failed} failed, {summary.cancelled} cancelled, "
+            f"{summary.skipped} skipped of {summary.total} file(s).",
+            f"Original: {human_readable_size(summary.original_size)}  →  "
+            f"Output: {human_readable_size(summary.output_size)}  "
+            f"(saved {human_readable_size(max(summary.bytes_saved, 0))}, "
+            f"{summary.percent_saved:.1f}%).",
+            f"Elapsed: {summary.elapsed_seconds:.1f}s",
         ]
+        if summary.output_dir:
+            lines.append(f"Output folder: {summary.output_dir}")
+            self._output_dir_to_open = summary.output_dir
+            self.open_folder_button.setVisible(True)
+
         target_mode = any(r.target_size_bytes for r in results)
         if target_mode:
             for r in results:
@@ -477,28 +774,22 @@ class ImagePage(BasePage):
             if len(failed) > 5:
                 lines.append(f"…and {len(failed) - 5} more failure(s).")
 
-        no_reduction = [
-            r for r in ok if r.bytes_saved <= 0
-        ]
+        no_reduction = [r for r in ok if r.bytes_saved <= 0]
         if no_reduction:
             lines.append(
                 f"Note: {len(no_reduction)} output(s) were not smaller "
                 "than the original."
             )
 
-        first_out = next((r.output_path for r in ok if r.output_path), None)
-        if first_out:
-            lines.append(f"Output folder: {first_out.parent}")
-            self._output_dir_to_open = str(first_out.parent)
-            self.open_folder_button.setVisible(True)
-
         self.summary_label.setText("\n".join(lines))
         self.summary_label.setVisible(True)
         self.status_label.setText("Done.")
         self.progress_bar.setValue(self.progress_bar.maximum())
+        self._refresh_all_job_rows()
         self._update_start_state()
         logger.info(
-            "Image compression finished: %d ok, %d failed", len(ok), len(failed)
+            "Batch finished: %d ok, %d failed, %d cancelled",
+            summary.completed, summary.failed, summary.cancelled,
         )
 
     def _on_worker_failed(self, message: str) -> None:

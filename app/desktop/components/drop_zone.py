@@ -107,6 +107,7 @@ class FileDropZone(QWidget):
 
     files_added = Signal(list)
     results_changed = Signal(list)
+    folders_dropped = Signal(list)  # list[Path] of directories (if enabled)
 
     _COLUMNS = ("File", "Format", "Size", "Status", "Details")
 
@@ -116,10 +117,12 @@ class FileDropZone(QWidget):
         file_filter: str = "All Files (*)",
         scanner: FileScanner | None = None,
         expected_category: FileCategory | None = None,
+        allow_folders: bool = False,
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
         self._file_filter = file_filter
+        self._allow_folders = allow_folders
         self._scanner = scanner or FileScanner()
         self._categories = (
             {expected_category} if expected_category is not None else None
@@ -204,9 +207,15 @@ class FileDropZone(QWidget):
 
     def add_files(self, paths: list[Path]) -> None:
         """Add paths and rescan the whole selection."""
-        added = False
+        files, folders = [], []
         for path in paths:
-            self._paths.append(Path(path))
+            p = Path(path)
+            (folders if p.is_dir() else files).append(p)
+        if folders and self._allow_folders:
+            self.folders_dropped.emit(folders)
+        added = False
+        for path in files:
+            self._paths.append(path)
             added = True
         if added:
             self.rescan()
