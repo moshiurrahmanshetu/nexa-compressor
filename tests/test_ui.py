@@ -156,14 +156,19 @@ class TestCompressorPages:
         assert zone.files == [f.resolve()]
         assert zone._count_label.text().startswith("1")
 
-    def test_file_drop_zone_dedupes(self, window, tmp_path):
+    def test_file_drop_zone_reports_duplicates(self, window, tmp_path):
+        """Duplicate selections are shown with DUPLICATE status, not hidden."""
         from app.desktop.components.drop_zone import FileDropZone
+        from app.models.file_info import ValidationStatus
 
         zone = FileDropZone()
         f = tmp_path / "a.png"
-        f.write_bytes(b"x")
+        f.write_bytes(b"\x89PNG\r\n\x1a\n" + b"\x00" * 32)
         zone.add_files([f, f])
-        assert len(zone.files) == 1
+        assert len(zone.files) == 2
+        statuses = [r.status for r in zone.results]
+        assert statuses[0] == ValidationStatus.VALID
+        assert statuses[1] == ValidationStatus.DUPLICATE
 
     def test_output_browse_persists_to_settings(self, window, settings, tmp_path, monkeypatch):
         """Output folder selection writes through SettingsService."""
@@ -207,6 +212,110 @@ class TestOtherPages:
         assert any("0.1.0" in t for t in texts)
         assert any("offline" in t.lower() for t in texts)
         assert any("Windows" in t for t in texts)
+
+
+# ---------------------------------------------------------------------------
+# Phase 03 — scan-result UI integration
+# ---------------------------------------------------------------------------
+PNG_BYTES = b"\x89PNG\r\n\x1a\n" + b"\x00" * 40 + b"IEND"
+PDF_BYTES = b"%PDF-1.7\n%%EOF\n"
+
+
+class TestScanIntegration:
+    def test_image_page_rejects_pdf(self, window, tmp_path):
+        from app.models.file_info import ValidationStatus
+
+        page = window._pages["image"]
+        f = tmp_path / "doc.pdf"
+        f.write_bytes(PDF_BYTES)
+        page.drop_zone.add_files([f])
+        try:
+            r = page.drop_zone.results[0]
+            assert r.status == ValidationStatus.UNSUPPORTED
+            assert "PDF" in r.message
+        finally:
+            page.drop_zone.clear()
+
+    def test_pdf_page_rejects_image(self, window, tmp_path):
+        from app.models.file_info import ValidationStatus
+
+        page = window._pages["pdf"]
+        f = tmp_path / "pic.png"
+        f.write_bytes(PNG_BYTES)
+        page.drop_zone.add_files([f])
+        try:
+            assert page.drop_zone.results[0].status == (
+                ValidationStatus.UNSUPPORTED
+            )
+        finally:
+            page.drop_zone.clear()
+
+    def test_summary_counts(self, window, tmp_path):
+        from app.desktop.components.drop_zone import FileDropZone
+
+        zone = FileDropZone()
+        good = tmp_path / "good.png"
+        good.write_bytes(PNG_BYTES)
+        bad = tmp_path / "bad.txt"
+        bad.write_bytes(b"nope")
+        zone.add_files([good, bad])
+        text = zone._count_label.text()
+        assert "2 file(s)" in text
+        assert "1 valid" in text
+        assert "1 invalid" in text
+
+    def test_remove_selected_updates_summary(self, window, tmp_path):
+        from app.desktop.components.drop_zone import FileDropZone
+
+        zone = FileDropZone()
+        f1 = tmp_path / "1.png"
+        f1.write_bytes(PNG_BYTES)
+        f2 = tmp_path / "2.png"
+        f2.write_bytes(PNG_BYTES + b"x")
+        zone.add_files([f1, f2])
+        assert "2 file(s)" in zone._count_label.text()
+
+        zone._table.selectRow(0)
+        zone._remove_selected()
+        assert len(zone.files) == 1
+        assert "1 file(s)" in zone._count_label.text()
+
+    def test_clear_resets_selection(self, window, tmp_path):
+        from app.desktop.components.drop_zone import FileDropZone
+
+        zone = FileDropZone()
+        f = tmp_path / "a.png"
+        f.write_bytes(PNG_BYTES)
+        zone.add_files([f])
+        zone.clear()
+        assert zone.files == []
+        assert zone.results == []
+        assert zone._count_label.text() == "No files selected"
+
+    def test_rescan_picks_up_file_changes(self, window, tmp_path):
+        from app.desktop.components.drop_zone import FileDropZone
+        from app.models.file_info import ValidationStatus
+
+        zone = FileDropZone()
+        f = tmp_path / "change.png"
+        f.write_bytes(PNG_BYTES)
+        zone.add_files([f])
+        assert zone.results[0].status == ValidationStatus.VALID
+
+        f.write_bytes(b"corrupted")
+        zone.rescan()
+        assert zone.results[0].status == ValidationStatus.INVALID_FORMAT
+
+    def test_start_button_still_disabled_after_scan(self, window, tmp_path):
+        page = window._pages["image"]
+        f = tmp_path / "ok.png"
+        f.write_bytes(PNG_BYTES)
+        page.drop_zone.add_files([f])
+        try:
+            assert page.start_button.isEnabled() is False
+            assert page.drop_zone.valid_files == [f.resolve()]
+        finally:
+            page.drop_zone.clear()
 
 
 # ---------------------------------------------------------------------------

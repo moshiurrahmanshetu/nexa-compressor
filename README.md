@@ -16,10 +16,11 @@ later phases will extend with real compression features.
 All processing will run **fully offline**. No cloud service, online API,
 account system, or internet connection is required.
 
-> **Status:** Phase 02 complete — full desktop UI shell with navigation,
-> dashboard, compressor page layouts, history/settings/about pages and
-> light/dark themes. Compression engines are NOT implemented yet; the
-> Start buttons on compressor pages are intentionally disabled.
+> **Status:** Phase 03 complete — desktop UI plus a working file scanner
+> that validates selections (existence, readability, extension and
+> magic-byte signatures for JPG/JPEG/PNG/WebP/AVIF/PDF) and reports
+> duplicates. Compression engines are NOT implemented yet; the Start
+> buttons on compressor pages remain disabled.
 
 ## Technology stack
 
@@ -107,6 +108,9 @@ and do not require a visible display.
 - History page with search/filter UI and honest empty state.
 - Settings page: live light/dark theme switching, default output directory,
   window size/position memory.
+- File scanner: validates dropped/browsed files (missing, empty, unreadable,
+  unsupported, signature mismatch, duplicates) and shows per-file status,
+  format, size and a live summary on the compressor pages.
 - Settings persisted to `data/settings.json`; logs in `logs/nexa.log`.
 
 ## Project layout

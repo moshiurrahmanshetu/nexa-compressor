@@ -22,38 +22,43 @@
   window size/position memory — persisted via `SettingsService`.
 - About page with version and platform info.
 
-## Phase 03 — Core domain models & services skeleton
+## Phase 03 — File Scanner, Metadata & Validation ✅
+
+- `FileScanner` service (Qt-free): existence/readability/extension checks,
+  magic-byte signature validation for JPG/JPEG/PNG/WebP/AVIF/PDF,
+  empty-file detection, category filtering, duplicate detection.
+- `ScannedFile`/`FileCategory`/`ValidationStatus` models.
+- `FileDropZone` now shows a scan-results table + live summary
+  (total/valid/invalid/size) with Rescan; wired into Image and PDF pages.
+- Start Compression buttons remain disabled — engines still pending.
+
+## Phase 04 — Core domain models & services skeleton
 
 - Data models: compression job, file item, result, settings.
 - Service interfaces for image/PDF engines (no engine code yet).
 - SQLite schema for history/settings (infrastructure layer).
 
-## Phase 03 — Image compression engine
+## Phase 05 — Image compression engine
 
 - JPG/JPEG, PNG, WebP, AVIF support.
 - Quality/size controls, engine behind the service interface.
 - Unit tests with fixture images.
 
-## Phase 04 — PDF compression engine
+## Phase 06 — PDF compression engine
 
 - PDF optimization pipeline behind the same service interface.
 - Unit tests with fixture PDFs.
 
-## Phase 05 — Smart & target-size compression
+## Phase 07 — Smart & target-size compression
 
 - Smart mode (auto quality selection) and target file size (KB/MB).
 
-## Phase 06 — UI implementation
+## Phase 08 — Batch processing & folder scanning
 
-- Real pages in `app/desktop/pages/`: compress, batch, folder scan,
-  before/after comparison, history, settings.
-- Progress reporting wired to the service layer.
+- Real processing UI wiring, queue management, cancellation,
+  per-file error handling.
 
-## Phase 07 — Batch processing & folder scanning
-
-- Queue management, cancellation, per-file error handling.
-
-## Phase 08 — Hardening, packaging & release
+## Phase 09 — Hardening, packaging & release
 
 - Performance pass, edge-case tests, PyInstaller packaging for Windows,
   user guide finalization.

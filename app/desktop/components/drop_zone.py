@@ -1,26 +1,45 @@
-"""Drag-and-drop file selection widget.
+"""Drag-and-drop file selection widget with scan-result display.
 
-Presents a drop zone plus a list of chosen files with browse/remove/clear
-actions. Emits signals only — it does not process files itself, so it is
-safe to reuse for image, PDF and future batch selection.
+Presents a drop zone, a results table (name / format / size / status /
+message), summary counts and browse/remove/rescan/clear controls.
+
+The widget delegates all validation to ``FileScanner`` (Qt-free) and only
+displays the returned ``ScannedFile`` records — it never processes files.
 """
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QDragEnterEvent, QDropEvent
+from PySide6.QtGui import QBrush, QColor, QDragEnterEvent, QDropEvent
 from PySide6.QtWidgets import (
+    QAbstractItemView,
     QFrame,
     QHBoxLayout,
+    QHeaderView,
     QLabel,
-    QListWidget,
-    QListWidgetItem,
     QPushButton,
+    QTableWidget,
+    QTableWidgetItem,
     QVBoxLayout,
     QWidget,
 )
+
+from app.models.file_info import FileCategory, ScannedFile, ValidationStatus
+from app.services.file_scanner import FileScanner
+from app.utils.formatting import human_readable_size
+
+_STATUS_COLORS = {
+    ValidationStatus.VALID: QColor("#2e8b57"),
+    ValidationStatus.UNSUPPORTED: QColor("#b8860b"),
+    ValidationStatus.MISSING: QColor("#c0392b"),
+    ValidationStatus.UNREADABLE: QColor("#c0392b"),
+    ValidationStatus.INVALID_FORMAT: QColor("#c0392b"),
+    ValidationStatus.DUPLICATE: QColor("#b8860b"),
+    ValidationStatus.EMPTY: QColor("#b8860b"),
+}
 
 
 class _DropTarget(QFrame):
@@ -67,8 +86,10 @@ class _DropTarget(QFrame):
         self.setProperty("dragActive", False)
         self.style().unpolish(self)
         self.style().polish(self)
+        # Keep every local path — the scanner reports missing files and
+        # directories instead of silently dropping them.
         paths = [Path(u.toLocalFile()) for u in event.mimeData().urls()]
-        paths = [p for p in paths if p.is_file()]
+        paths = [p for p in paths if str(p) not in ("", ".")]
         if paths:
             self.files_dropped.emit(paths)
             event.acceptProposedAction()
@@ -77,23 +98,34 @@ class _DropTarget(QFrame):
 
 
 class FileDropZone(QWidget):
-    """Drop zone + file list + browse/remove controls.
+    """Drop zone + scanned-file table + summary + controls.
 
     Signals:
-        files_added(list[Path]): emitted when files are added.
+        files_added(list[Path]): emitted after new paths are scanned.
+        results_changed(list[ScannedFile]): emitted whenever results update.
     """
 
     files_added = Signal(list)
+    results_changed = Signal(list)
+
+    _COLUMNS = ("File", "Format", "Size", "Status", "Details")
 
     def __init__(
         self,
         browse_caption: str = "Browse Files",
         file_filter: str = "All Files (*)",
+        scanner: FileScanner | None = None,
+        expected_category: FileCategory | None = None,
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
         self._file_filter = file_filter
-        self._files: list[Path] = []
+        self._scanner = scanner or FileScanner()
+        self._categories = (
+            {expected_category} if expected_category is not None else None
+        )
+        self._paths: list[Path] = []
+        self._results: list[ScannedFile] = []
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -103,11 +135,22 @@ class FileDropZone(QWidget):
         self._drop_target.files_dropped.connect(self.add_files)
         layout.addWidget(self._drop_target)
 
-        # File list
-        self._list = QListWidget()
-        self._list.setMinimumHeight(110)
-        self._list.setMaximumHeight(160)
-        layout.addWidget(self._list)
+        # Results table
+        self._table = QTableWidget(0, len(self._COLUMNS))
+        self._table.setHorizontalHeaderLabels(self._COLUMNS)
+        self._table.setMinimumHeight(140)
+        self._table.setMaximumHeight(220)
+        self._table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self._table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self._table.verticalHeader().setVisible(False)
+        self._table.horizontalHeader().setSectionResizeMode(
+            0, QHeaderView.ResizeMode.Stretch
+        )
+        for col in range(1, len(self._COLUMNS)):
+            self._table.horizontalHeader().setSectionResizeMode(
+                col, QHeaderView.ResizeMode.ResizeToContents
+            )
+        layout.addWidget(self._table)
 
         # Buttons row
         row = QHBoxLayout()
@@ -123,6 +166,12 @@ class FileDropZone(QWidget):
         self._remove_btn.clicked.connect(self._remove_selected)
         row.addWidget(self._remove_btn)
 
+        self._rescan_btn = QPushButton("Rescan")
+        self._rescan_btn.setObjectName("ghostButton")
+        self._rescan_btn.setToolTip("Re-validate files (e.g. after they changed)")
+        self._rescan_btn.clicked.connect(self.rescan)
+        row.addWidget(self._rescan_btn)
+
         self._clear_btn = QPushButton("Clear All")
         self._clear_btn.setObjectName("ghostButton")
         self._clear_btn.clicked.connect(self.clear)
@@ -130,35 +179,52 @@ class FileDropZone(QWidget):
 
         row.addStretch(1)
 
-        self._count_label = QLabel("0 files selected")
+        self._count_label = QLabel("No files selected")
         self._count_label.setObjectName("muted")
         row.addWidget(self._count_label)
         layout.addLayout(row)
 
-        self._refresh_list()
+        self._refresh()
 
     # ------------------------------------------------------------------
     # Public API
     # ------------------------------------------------------------------
     @property
     def files(self) -> list[Path]:
-        return list(self._files)
+        """All selected paths (including invalid/duplicate entries)."""
+        return [r.path for r in self._results]
+
+    @property
+    def results(self) -> list[ScannedFile]:
+        return list(self._results)
+
+    @property
+    def valid_files(self) -> list[Path]:
+        return [r.path for r in self._results if r.is_valid]
 
     def add_files(self, paths: list[Path]) -> None:
-        """Add files (deduplicated) and refresh the list."""
+        """Add paths and rescan the whole selection."""
         added = False
         for path in paths:
-            resolved = path.resolve()
-            if resolved not in self._files:
-                self._files.append(resolved)
-                added = True
+            self._paths.append(Path(path))
+            added = True
         if added:
-            self._refresh_list()
+            self.rescan()
             self.files_added.emit(self.files)
 
+    def rescan(self) -> None:
+        """Re-validate every selected path (picks up changed files)."""
+        self._results = self._scanner.scan_files(
+            self._paths, categories=self._categories
+        )
+        self._refresh()
+        self.results_changed.emit(self.results)
+
     def clear(self) -> None:
-        self._files.clear()
-        self._refresh_list()
+        self._paths.clear()
+        self._results.clear()
+        self._refresh()
+        self.results_changed.emit(self.results)
 
     # ------------------------------------------------------------------
     # Internal
@@ -174,15 +240,66 @@ class FileDropZone(QWidget):
 
     def _remove_selected(self) -> None:
         rows = sorted(
-            {i.row() for i in self._list.selectedIndexes()}, reverse=True
+            {i.row() for i in self._table.selectedIndexes()}, reverse=True
         )
         for row in rows:
-            if 0 <= row < len(self._files):
-                self._files.pop(row)
-        self._refresh_list()
+            if 0 <= row < len(self._results):
+                removed = self._results[row].path
+                # Remove the corresponding source path (first match).
+                for i, p in enumerate(self._paths):
+                    if os.path.normcase(str(p)) == os.path.normcase(
+                        str(removed)
+                    ):
+                        self._paths.pop(i)
+                        break
+        if rows:
+            self.rescan()
 
-    def _refresh_list(self) -> None:
-        self._list.clear()
-        for path in self._files:
-            QListWidgetItem(str(path), self._list)
-        self._count_label.setText(f"{len(self._files)} file(s) selected")
+    def _refresh(self) -> None:
+        self._table.setRowCount(0)
+        valid_count = 0
+        invalid_count = 0
+        total_size = 0
+
+        for result in self._results:
+            row = self._table.rowCount()
+            self._table.insertRow(row)
+
+            fmt = result.detected_format or (
+                f".{result.extension}" if result.extension else "—"
+            )
+            if result.category.value != "Unknown":
+                fmt = f"{fmt} · {result.category.value}"
+
+            cells = (
+                result.file_name,
+                fmt,
+                result.size_human if result.size_bytes else "—",
+                result.status.value,
+                result.message or "—",
+            )
+            for col, text in enumerate(cells):
+                item = QTableWidgetItem(text)
+                if col == 0:
+                    item.setToolTip(str(result.path))
+                if col == 3:
+                    color = _STATUS_COLORS.get(result.status)
+                    if color is not None:
+                        item.setForeground(QBrush(color))
+                self._table.setItem(row, col, item)
+
+            if result.is_valid:
+                valid_count += 1
+                total_size += result.size_bytes
+            else:
+                invalid_count += 1
+
+        total = len(self._results)
+        if total == 0:
+            self._count_label.setText("No files selected")
+        else:
+            self._count_label.setText(
+                f"{total} file(s) · {valid_count} valid · "
+                f"{invalid_count} invalid · {human_readable_size(total_size)} "
+                "(valid files)"
+            )

@@ -25,6 +25,8 @@ pytest
 | History/Settings/About | Empty states, controls, disabled processing placeholder, version/platform info |
 | Theme | Light/dark switching persists to settings; invalid theme rejected |
 | SettingsService | Defaults, JSON roundtrip, corrupt-file recovery, geometry persistence |
+| FileScanner | All 6 formats validate; unsupported ext, ext/content mismatch, empty, missing, directory, unreadable; uppercase/mixed-case/Bangla/space/unicode paths; category filtering; duplicates (exact, case-variant, `..` segments, same-name-different-dir) |
+| Scan UI | Image/PDF pages reject wrong category; summary counts; remove/clear/rescan update state; Start stays disabled after scanning |
 
 Note: the `window` fixture in `tests/test_ui.py` is module-scoped — each
 stylesheet polish offscreen is slow, so one shared window keeps the suite
@@ -51,8 +53,12 @@ pytest --cov=app --cov-report=term-missing
 4. Click « at the sidebar bottom — expected: collapses to icons; » expands.
 5. Click the ☾ button in the header or change theme in Settings —
    expected: instant switch between dark and light; persists after restart.
-6. On Image/PDF pages: drag files onto the drop zone or Browse — files
-   appear in the list; *Start Compression* remains disabled.
+6. On Image/PDF pages: drag files onto the drop zone or Browse — each file
+   appears in the results table with format, size and a colored status.
+   Try a `.txt`, an empty file, a renamed fake `.jpg`, the same file twice,
+   and a PDF on the Image page — all should be flagged correctly. *Rescan*
+   re-validates after external changes; *Remove Selected* / *Clear All*
+   update the summary. *Start Compression* remains disabled.
 7. Resize below 1000×650 — expected: resizing stops at the minimum.
 8. Close the window — expected: process exits with code 0,
    `Application shutdown` in `logs/nexa.log`, and window position saved to
@@ -66,10 +72,17 @@ python -m app.core.application
 
 Must behave identically to `python main.py`.
 
-## Known limitations (Phase 02)
+## Known limitations (Phase 03)
 
-- No compression features exist yet — compressor pages are UI shells and
-  their Start buttons are disabled by design.
+- No compression features exist yet — compressor pages validate inputs only
+  and their Start buttons are disabled by design.
+- Signature checks verify file *type*, not full integrity — a corrupt-but-
+  correctly-headed file may still pass (engines will validate later).
+- AVIF detection checks the `ftyp` major/compatible brands in the first
+  64 bytes; exotic brand layouts may be missed.
+- Duplicate detection is path-based (no content hashing) — two identical
+  files in different locations are NOT flagged as duplicates.
+- Image dimensions and PDF page counts are intentionally not extracted yet.
 - Dashboard statistics are placeholders; no real history data exists.
 - History search/filters are present but non-functional until the SQLite
   history phase.

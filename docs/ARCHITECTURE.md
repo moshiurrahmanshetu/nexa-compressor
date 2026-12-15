@@ -26,8 +26,9 @@ Nexa Compressor uses a layered, modular architecture with a strict rule:
   - `sidebar.py` — navigation rail with active state and collapse toggle.
   - `header.py` — page title/subtitle + theme toggle button.
   - `cards.py` — `StatCard` and clickable `ActionCard`.
-  - `drop_zone.py` — `FileDropZone`: drag-and-drop target, file list,
-    browse/remove/clear. Emits signals only; never processes files.
+  - `drop_zone.py` — `FileDropZone`: drag-and-drop target, scan-results
+    table (name/format/size/status/details), summary counts, Rescan,
+    remove/clear. Delegates validation to `FileScanner`; emits signals only.
   - `empty_state.py` — centered placeholder for empty lists.
 - `theme.py` — `Theme` enum + dark/light QSS applied via
   `QApplication.setStyleSheet`.
@@ -44,6 +45,14 @@ contain compression algorithms.
 - `settings_service.py` — `SettingsService`: JSON-backed persistence in
   `data/settings.json` for genuinely implemented settings only (theme,
   default output directory, window geometry memory). Qt-free.
+- `file_scanner.py` — `FileScanner`: validates selected files and extracts
+  metadata. Checks existence, directory-ness, emptiness, readability and
+  extension, then verifies magic-byte signatures (JPEG `FF D8 FF`, PNG
+  `89 50 4E 47`, WebP `RIFF…WEBP`, AVIF `ftyp`+`avif`/`avis` brand, PDF
+  `%PDF-` within first 1 KB). Reads at most 1 KB per file. Detects
+  duplicates via `normcase`+`resolve` path normalization. Optional
+  `categories` filter restricts accepted file types per page. Never
+  modifies input files.
 
 Future home of orchestration logic (compression pipeline, batch queue,
 history recording). Will depend on `core`, `models`, `infrastructure` —
@@ -51,8 +60,12 @@ never on `desktop`.
 
 ### `app/models/` — Data models / DTOs
 
-Plain Python dataclasses describing jobs, files, results, settings. No Qt
-types, no I/O side effects.
+Plain Python dataclasses/enums, no Qt types, no I/O side effects:
+
+- `file_info.py` — `FileCategory` (Image/PDF/Unknown), `ValidationStatus`
+  (Valid, Unsupported, Missing, Unreadable, Invalid Format, Duplicate,
+  Empty) and `ScannedFile` (path, name, extension, detected format,
+  category, size bytes/human, status, message).
 
 ### `app/infrastructure/` — Storage & external systems
 

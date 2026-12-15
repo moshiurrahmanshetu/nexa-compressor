@@ -50,8 +50,14 @@ cannot be resized below 1000×650 px.
 - **Dashboard:** overview with placeholder statistics and quick-action
   cards that jump to the compressor pages.
 - **Image / PDF Compressor:** drag files onto the drop zone or use
-  *Browse*. Choose an output folder if desired. *Start Compression* is
-  disabled — engines arrive in a future phase.
+  *Browse*. Each file is validated instantly — the table shows its format,
+  size and status (Valid, Unsupported, Missing, Unreadable, Invalid Format,
+  Duplicate, Empty). The summary line counts valid/invalid files and total
+  size. Use *Remove Selected* to drop files, *Rescan* to re-validate after
+  files change, and *Clear All* to reset. Wrong-type files (e.g. a PDF on
+  the Image page) are flagged automatically. *Start Compression* is
+  disabled — engines arrive in a future phase. Selecting files never
+  modifies them.
 - **Settings:** change theme, set a default output directory, and choose
   whether the window remembers its size and position. Changes save
   automatically to `data\settings.json`.

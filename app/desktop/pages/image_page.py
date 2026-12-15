@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (
 
 from app.desktop.components.drop_zone import FileDropZone
 from app.desktop.pages.base_page import BasePage
+from app.models.file_info import FileCategory
 from app.services.settings_service import SettingsService
 
 IMAGE_FORMATS = ["JPG", "JPEG", "PNG", "WebP", "AVIF"]
@@ -54,6 +55,7 @@ class ImagePage(BasePage):
             file_filter=(
                 "Images (*.jpg *.jpeg *.png *.webp *.avif);;All Files (*)"
             ),
+            expected_category=FileCategory.IMAGE,
         )
         layout.addWidget(self.drop_zone)
 

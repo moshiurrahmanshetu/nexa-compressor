@@ -1,5 +1,43 @@
 # Changelog
 
+## [Unreleased] — Phase 03: File Scanner, Metadata & Validation
+
+### Added
+
+- `FileScanner` (`app/services/file_scanner.py`): Qt-free scanning service.
+  - Existence, directory, empty-file, readability and extension checks.
+  - Magic-byte signature validation for JPEG, PNG, WebP, AVIF and PDF
+    (reads only the first 1 KB — never whole files).
+  - Optional per-page category filtering (Image vs PDF).
+  - Duplicate detection via Windows-normalized paths (normcase + resolve);
+    first occurrence keeps its status, repeats get `DUPLICATE`.
+- Data models (`app/models/file_info.py`): `FileCategory`,
+  `ValidationStatus` (Valid / Unsupported / Missing / Unreadable /
+  Invalid Format / Duplicate / Empty) and `ScannedFile` metadata records.
+- `human_readable_size()` helper (`app/utils/formatting.py`).
+- `FileDropZone` upgraded: results table (file, format, size, status,
+  details), live summary (total / valid / invalid / valid-bytes), Rescan
+  button, row removal that re-validates the selection. Works for both
+  Image and PDF pages via `expected_category`.
+- Image/PDF pages now pass selected files through the scanner; wrong-category
+  files (e.g. a PDF dropped on the Image page) are reported as Unsupported.
+- 49 new tests (`tests/test_scanner.py` + scan-integration tests in
+  `tests/test_ui.py`) covering all formats, invalid inputs, path edge
+  cases, duplicates and UI summary behavior.
+
+### Changed
+
+- `FileDropZone` no longer silently deduplicates — repeated selections are
+  displayed with `DUPLICATE` status (spec requirement). The Phase 02
+  dedupe test was updated to assert the new visible-duplicate behavior.
+- Dropped directories/missing paths now reach the scanner and are reported
+  instead of being filtered out silently.
+
+### Notes
+
+- Start Compression buttons remain disabled — no compression was added.
+- Scanning is read-only: original files are never modified.
+
 ## [Unreleased] — Phase 02: Professional Desktop UI
 
 ### Added

@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
 
 from app.desktop.components.drop_zone import FileDropZone
 from app.desktop.pages.base_page import BasePage
+from app.models.file_info import FileCategory
 from app.services.settings_service import SettingsService
 
 PDF_PRESETS = [
@@ -56,6 +57,7 @@ class PdfPage(BasePage):
         self.drop_zone = FileDropZone(
             browse_caption="Browse PDFs",
             file_filter="PDF Documents (*.pdf);;All Files (*)",
+            expected_category=FileCategory.PDF,
         )
         layout.addWidget(self.drop_zone)
 
