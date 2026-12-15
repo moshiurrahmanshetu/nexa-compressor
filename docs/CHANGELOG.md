@@ -1,5 +1,36 @@
 # Changelog
 
+## [Unreleased] — Phase 02: Professional Desktop UI
+
+### Added
+
+- Application shell (`app/desktop/main_window.py`): left sidebar
+  navigation with active-state highlighting and collapse-to-icons toggle,
+  top header with page title/subtitle and theme toggle, `QStackedWidget`
+  page container.
+- Reusable components (`app/desktop/components/`): `Sidebar`, `HeaderBar`,
+  `StatCard`, `ActionCard`, `FileDropZone` (drag-and-drop + file list +
+  browse/remove/clear), `EmptyState`.
+- Theme system (`app/desktop/theme.py`): professional dark (default) and
+  light QSS themes applied application-wide.
+- Pages (`app/desktop/pages/`): Dashboard (welcome, placeholder stats,
+  quick actions, empty activity), Image Compressor (format picker, output
+  folder, compression-mode radios, disabled Start), PDF Compressor
+  (preset radios, output folder, disabled Start), Compression History
+  (search + filters + empty state), Settings (theme combo, default output
+  dir, remember-window checkbox, disabled processing placeholder), About.
+- `SettingsService` (`app/services/settings_service.py`): JSON persistence
+  in `data/settings.json` for theme, output directory and window geometry.
+- 33 new UI tests (`tests/test_ui.py`) covering navigation, all pages,
+  placeholder stats, disabled start buttons, file drop zone, settings
+  persistence and theme switching.
+
+### Notes
+
+- No compression functionality exists yet — Start buttons on Image and PDF
+  pages are intentionally disabled. No compression dependencies added.
+- Dashboard statistics are placeholders (all zero), not real history.
+
 ## [0.1.0] — Phase 01: Project Foundation
 
 ### Added

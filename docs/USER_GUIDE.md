@@ -40,10 +40,26 @@ python main.py
 The main window opens with the title **Nexa Compressor v0.1.0**. The window
 cannot be resized below 1000×650 px.
 
+## 4. Using the application
+
+- **Sidebar (left):** click a section to switch pages — Dashboard, Image
+  Compressor, PDF Compressor, Compression History, Settings, About. The
+  « button at the bottom collapses the sidebar to icons; » expands it.
+- **Header (top):** shows the current page title. The ☾/☀ button toggles
+  between dark and light themes instantly.
+- **Dashboard:** overview with placeholder statistics and quick-action
+  cards that jump to the compressor pages.
+- **Image / PDF Compressor:** drag files onto the drop zone or use
+  *Browse*. Choose an output folder if desired. *Start Compression* is
+  disabled — engines arrive in a future phase.
+- **Settings:** change theme, set a default output directory, and choose
+  whether the window remembers its size and position. Changes save
+  automatically to `data\settings.json`.
+
 To close the application, click the window's **X** button or press `Alt+F4`.
 It shuts down cleanly and logs the shutdown to the log file.
 
-## 4. Run the tests
+## 5. Run the tests
 
 ```powershell
 pytest
@@ -58,18 +74,16 @@ For a coverage report:
 pytest --cov=app --cov-report=term-missing
 ```
 
-## 5. Where logs are stored
+## 6. Where logs and settings are stored
 
-Application logs are written to:
+- Application logs: `G:\Python Project\nexa-compressor\logs\nexa.log`
+- User settings (theme, output dir, window position):
+  `G:\Python Project\nexa-compressor\data\settings.json`
 
-```
-G:\Python Project\nexa-compressor\logs\nexa.log
-```
+The same log messages also appear in the console while the app runs. The
+file rotates automatically (max ~2 MB per file, 3 backups).
 
-The same messages also appear in the console while the app runs. The file
-rotates automatically (max ~2 MB per file, 3 backups).
-
-## 6. Optional configuration
+## 7. Optional configuration
 
 Copy `.env.example` to `.env` to override defaults such as the data/log
 directories or log level. All variables are optional.

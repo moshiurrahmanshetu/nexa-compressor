@@ -20,13 +20,30 @@ Nexa Compressor uses a layered, modular architecture with a strict rule:
 
 ### `app/desktop/` — Presentation layer (PySide6)
 
-- `main_window.py` — the application window shell.
-- `pages/` — future UI pages (image, PDF, batch, history, settings).
+- `main_window.py` — application shell: `Sidebar` + `HeaderBar` +
+  `QStackedWidget` hosting one widget per navigation page.
+- `components/` — reusable, presentation-only widgets:
+  - `sidebar.py` — navigation rail with active state and collapse toggle.
+  - `header.py` — page title/subtitle + theme toggle button.
+  - `cards.py` — `StatCard` and clickable `ActionCard`.
+  - `drop_zone.py` — `FileDropZone`: drag-and-drop target, file list,
+    browse/remove/clear. Emits signals only; never processes files.
+  - `empty_state.py` — centered placeholder for empty lists.
+- `theme.py` — `Theme` enum + dark/light QSS applied via
+  `QApplication.setStyleSheet`.
+- `pages/` — one module per page, all subclassing `BasePage`
+  (standard header + scrollable content area):
+  `dashboard_page.py`, `image_page.py`, `pdf_page.py`, `history_page.py`,
+  `settings_page.py`, `about_page.py`.
 
 UI classes must call into `app/services/` and `app/models/`; they must not
 contain compression algorithms.
 
 ### `app/services/` — Application services
+
+- `settings_service.py` — `SettingsService`: JSON-backed persistence in
+  `data/settings.json` for genuinely implemented settings only (theme,
+  default output directory, window geometry memory). Qt-free.
 
 Future home of orchestration logic (compression pipeline, batch queue,
 history recording). Will depend on `core`, `models`, `infrastructure` —

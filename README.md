@@ -16,8 +16,10 @@ later phases will extend with real compression features.
 All processing will run **fully offline**. No cloud service, online API,
 account system, or internet connection is required.
 
-> **Status:** Foundation only. No compression engines are implemented yet.
-> Image/PDF engine integration happens in dedicated future phases.
+> **Status:** Phase 02 complete — full desktop UI shell with navigation,
+> dashboard, compressor page layouts, history/settings/about pages and
+> light/dark themes. Compression engines are NOT implemented yet; the
+> Start buttons on compressor pages are intentionally disabled.
 
 ## Technology stack
 
@@ -94,19 +96,36 @@ pytest --cov=app --cov-report=term-missing
 GUI tests run in Qt offscreen mode automatically (`QT_QPA_PLATFORM=offscreen`)
 and do not require a visible display.
 
+## Features (Phase 02)
+
+- Sidebar navigation: Dashboard, Image Compressor, PDF Compressor,
+  Compression History, Settings, About (collapsible to icons).
+- Dashboard with welcome section, placeholder statistics, quick actions and
+  an empty recent-activity state.
+- Image/PDF compressor pages with working drag-and-drop file selection,
+  browse buttons and output-folder pickers — compression itself disabled.
+- History page with search/filter UI and honest empty state.
+- Settings page: live light/dark theme switching, default output directory,
+  window size/position memory.
+- Settings persisted to `data/settings.json`; logs in `logs/nexa.log`.
+
 ## Project layout
 
 ```
 main.py                  Entry point (thin wrapper over app.core.application)
 app/
   core/                  Reusable core: config, application bootstrap
-  desktop/               PySide6 presentation layer (main window, pages)
-  services/              Application services (future: compression, queue)
+  desktop/
+    components/          Reusable UI widgets (sidebar, header, cards, drop zone)
+    pages/               One module per page (dashboard, image, pdf, ...)
+    theme.py             Light/dark QSS themes
+    main_window.py       Shell: sidebar + header + QStackedWidget
+  services/              Application services (settings store; future: queue)
   models/                Data models / DTOs
   infrastructure/        Storage, database (SQLite later)
   utils/                 Logging and other utilities
 resources/               Icons, images, styles
-data/                    Local application data (runtime)
+data/                    Local application data + settings.json (runtime)
 logs/                    Log files (runtime)
 docs/                    Documentation
 tests/                   pytest suite

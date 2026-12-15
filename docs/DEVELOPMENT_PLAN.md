@@ -1,6 +1,6 @@
 # Development Plan
 
-## Phase 01 — Foundation (this phase) ✅
+## Phase 01 — Foundation ✅
 
 - Project structure, virtual environment, dependency management.
 - Centralized configuration (`AppConfig`), logging, directory management.
@@ -8,7 +8,21 @@
 - pytest suite + Qt offscreen testing.
 - Documentation set.
 
-## Phase 02 — Core domain models & services skeleton
+## Phase 02 — Desktop UI ✅
+
+- Application shell: sidebar navigation (collapsible), header bar with
+  page title/subtitle and theme toggle, `QStackedWidget` page container.
+- Dashboard: welcome section, placeholder statistics, quick-action cards,
+  empty recent-activity state.
+- Image/PDF compressor pages: drag-and-drop file selection, browse,
+  output-folder picker, format/preset/mode controls. Start buttons
+  intentionally disabled — engines arrive later.
+- History page: search/filter UI with honest empty state.
+- Settings page: live light/dark themes, default output directory,
+  window size/position memory — persisted via `SettingsService`.
+- About page with version and platform info.
+
+## Phase 03 — Core domain models & services skeleton
 
 - Data models: compression job, file item, result, settings.
 - Service interfaces for image/PDF engines (no engine code yet).
