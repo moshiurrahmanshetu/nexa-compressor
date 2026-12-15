@@ -67,13 +67,20 @@
 - Multi-size ICO icon, window icon, .bat launchers, shortcut script.
 - Interactive slider deferred — side-by-side only.
 
-## Phase 08 — Core domain models & services skeleton
+## Phase 08 — PDF compression engine ✅
+
+- pikepdf/qpdf backend; presets Recommended/High Quality/Maximum/Custom.
+- Structural optimization only — no image recompression/rasterization.
+- Encryption detection, output re-validation, honest result statuses.
+- PDF page wired end-to-end with worker + summary.
+
+## Phase 09 — Core domain models & services skeleton
 
 - Data models: compression job, file item, result, settings.
 - Service interfaces for image/PDF engines (no engine code yet).
 - SQLite schema for history/settings (infrastructure layer).
 
-## Phase 09 — PDF compression engine
+## Phase 10 — PDF compression engine
 
 - PDF optimization pipeline behind the same service interface.
 - Unit tests with fixture PDFs.

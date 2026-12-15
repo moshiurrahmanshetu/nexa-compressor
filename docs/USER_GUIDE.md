@@ -75,8 +75,14 @@ cannot be resized below 1000×650 px.
   Jobs** table tracks each file. **Cancel** stops pending work (the
   current file finishes), **Retry Failed** re-queues failures, and
   **Preserve folder structure** mirrors source subfolders in the output.
-- **PDF Compressor:** same selection/validation UI, but compression is not
-  implemented yet — *Start Compression* stays disabled.
+- **PDF Compressor (working):** select valid PDFs, pick a preset
+  (Recommended / High Compression / Maximum Quality / Custom with
+  object-stream, stream-recompression and metadata-removal options) and
+  press **Start Compression**. Output is structurally optimized via
+  qpdf — text, fonts, images and page layout are preserved; embedded
+  images are not recompressed. Encrypted PDFs report "Password
+  Required". See the summary for per-file savings and open the output
+  folder when done.
 - **Settings:** change theme, set a default output directory, and choose
   whether the window remembers its size and position. Changes save
   automatically to `data\settings.json`.

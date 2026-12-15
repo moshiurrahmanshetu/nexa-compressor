@@ -1,5 +1,30 @@
 # Changelog
 
+## [Unreleased] — Phase 08: Real PDF Compression Engine
+
+### Added
+
+- `app/engines/pdf_engine/` — Qt-free pikepdf/qpdf engine:
+  `PDFEngine.compress_file()`/`compress_files()` with temp-file +
+  atomic-move output, output re-validation (reopen + page-count check),
+  collision-safe `*_compressed.pdf` names.
+- `PDFCompressionSettings`/`PDFPreset` (Recommended, High Quality,
+  Maximum, Custom with object-streams/flate/metadata options).
+- `PDFCompressionResult`/`PDFStatus` models: honest savings math,
+  statuses incl. Password Required / Invalid PDF / No Size Reduction.
+- `PDFWorker` QRunnable — background processing with progress signals.
+- PDF page fully wired: preset radios + custom options, Start enables
+  with valid PDFs, progress, per-file failures, summary, open-folder.
+- Encrypted PDFs detected → "Password Required" (never bypassed).
+- 19 new tests (`tests/test_pdf_engine.py`); reportlab added to dev deps.
+
+### Backend decision
+
+**pikepdf 10 + qpdf** — reliable structural optimization (stream
+recompression, object streams, resource cleanup) with Windows wheels.
+Embedded images are NOT recompressed or rasterized (limitation,
+documented). Digital signatures may be invalidated by any rewrite.
+
 ## [Unreleased] — Phase 07: Preview, Comparison & Desktop Launcher
 
 ### Added

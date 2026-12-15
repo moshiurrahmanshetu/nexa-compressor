@@ -16,11 +16,10 @@ later phases will extend with real compression features.
 All processing will run **fully offline**. No cloud service, online API,
 account system, or internet connection is required.
 
-> **Status:** Phase 07 complete — image preview with before/after comparison, zoom/pan, app icon and Windows desktop launcher added. Phase 06 complete — batch image processing with folder import, job management and cancellation added on top of the Phase 05 target-size engine. Phase 05 complete — real image compression (JPG/JPEG, PNG,
+> **Status:** Phase 08 complete — real PDF compression (pikepdf/qpdf structural optimization, 4 presets) added; PDF page now functional. Phase 07 complete — image preview with before/after comparison, zoom/pan, app icon and Windows desktop launcher added. Phase 06 complete — batch image processing with folder import, job management and cancellation added on top of the Phase 05 target-size engine. Phase 05 complete — real image compression (JPG/JPEG, PNG,
 > WebP, AVIF) plus **Smart Target File Size** mode: specify a size in
 > KB/MB and the engine binary-searches quality to hit it (or honestly
-> reports Best Possible). PDF compression is not implemented yet; its
-> Start button remains disabled.
+> reports Best Possible). 
 
 ## Technology stack
 
@@ -118,7 +117,7 @@ and do not require a visible display.
   format, size and a live summary on the compressor pages.
 - Settings persisted to `data/settings.json`; logs in `logs/nexa.log`.
 
-> PDF compression, target-file-size mode, batch queue and history storage
+> Target-file-size mode, batch queue and history storage
 > are planned for later phases.
 
 ## Project layout

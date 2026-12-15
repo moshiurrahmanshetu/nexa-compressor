@@ -29,6 +29,7 @@ pytest
 | Scan UI | Image/PDF pages reject wrong category; summary counts; remove/clear/rescan update state |
 | Image engine | All codecs (incl. AVIF — verified available); Standard/Custom quality; all conversion pairs; dimensions/alpha/EXIF/ICC preserved; honest savings math; output safety (no overwrite, temp cleanup, collision-proof, originals untouched); batch continues after failures |
 | Compression UI | Start enable/disable logic; invalid files excluded; progress + summary; worker runs off GUI thread |
+| PDF engine | All presets on reportlab PDFs; validation (missing/invalid/empty/encrypted); page count + MediaBox preserved; honest no-reduction; no-overwrite/collision/temp-cleanup; batch API |
 | Preview/launcher | Preview loading (all formats, alpha, large, corrupt, missing), comparison/info widgets, dialog missing-output, icon/launcher/shortcut assets, window icon set |
 | Batch/folders | FolderScanner recursive/non-recursive, missing dirs, dedupe; BatchProcessor success/mixed/cancel/retry/no-dup/mirror/flat/originals/target-mode/empty |
 | Target size | Settings validation (zero/negative/bad unit/bad quality); achievable, impossible and already-met JPEG cases; quality ceiling probe; attempt budget; WebP/AVIF/PNG paths; PNG never silently converts; transparency kept; no false success; no overwrites; attempt callback |
@@ -85,7 +86,7 @@ Must behave identically to `python main.py`.
 
 ## Known limitations (Phase 04)
 
-- PDF compression is not implemented — its Start button stays disabled.
+- PDF image recompression is not implemented — structural optimization only.
 - Target File Size mode is visible but disabled (Phase 07).
 - Processing is sequential per run — no batch queue/cancellation yet.
 - No compression history is recorded yet (SQLite phase).
