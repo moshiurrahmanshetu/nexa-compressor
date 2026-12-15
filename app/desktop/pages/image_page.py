@@ -346,6 +346,17 @@ class ImagePage(BasePage):
         self.retry_button.clicked.connect(self._retry_failed)
         controls_row.addWidget(self.retry_button)
 
+        self.preview_button = QPushButton("Preview Result")
+        self.preview_button.setObjectName("ghostButton")
+        self.preview_button.setEnabled(False)
+        self.preview_button.setToolTip(
+            "Select a completed job in the table to preview it."
+        )
+        self.preview_button.clicked.connect(self._open_preview)
+        controls_row.addWidget(self.preview_button)
+
+        self.job_table.itemSelectionChanged.connect(self._on_job_selection)
+
         self.clear_completed_button = QPushButton("Clear Completed")
         self.clear_completed_button.setObjectName("ghostButton")
         self.clear_completed_button.clicked.connect(self._clear_completed)
@@ -727,6 +738,49 @@ class ImagePage(BasePage):
         self._jobs = [j for j in self._jobs if self._job_key(j.path) not in removable]
         self._refresh_all_job_rows()
         self._update_start_state()
+
+    # ------------------------------------------------------------------
+    # Preview
+    # ------------------------------------------------------------------
+    def _selected_job(self) -> FileJob | None:
+        row = self.job_table.currentRow()
+        if row < 0:
+            return None
+        item = self.job_table.item(row, 0)
+        if item is None:
+            return None
+        name = item.text()
+        for job in self._jobs:
+            if job.name == name:
+                return job
+        return None
+
+    def _on_job_selection(self) -> None:
+        job = self._selected_job()
+        ok = (
+            job is not None
+            and job.status == JobStatus.COMPLETED
+            and job.result is not None
+            and job.result.success
+            and job.result.output_path is not None
+            and Path(job.result.output_path).is_file()
+        )
+        self.preview_button.setEnabled(ok)
+        if ok:
+            self.preview_button.setToolTip("")
+        else:
+            self.preview_button.setToolTip(
+                "Select a completed job with an existing output file."
+            )
+
+    def _open_preview(self) -> None:
+        from app.desktop.components.image_preview import PreviewDialog
+
+        job = self._selected_job()
+        if job is None:
+            return
+        dialog = PreviewDialog(job, self)
+        dialog.exec()
 
     def _on_batch_finished(self, summary) -> None:
         self._batch_worker = None

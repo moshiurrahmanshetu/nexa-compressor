@@ -59,28 +59,36 @@
   Start/Cancel/Retry/Clear controls, single-folder vs mirror output.
 - 14 batch tests.
 
-## Phase 07 — Core domain models & services skeleton
+## Phase 07 — Preview, comparison & desktop launcher ✅
+
+- Thumbnail preview pipeline (Pillow→QPixmap, background loader),
+  zoom/pan graphics view, side-by-side comparison, info panel, preview
+  dialog wired to completed batch jobs.
+- Multi-size ICO icon, window icon, .bat launchers, shortcut script.
+- Interactive slider deferred — side-by-side only.
+
+## Phase 08 — Core domain models & services skeleton
 
 - Data models: compression job, file item, result, settings.
 - Service interfaces for image/PDF engines (no engine code yet).
 - SQLite schema for history/settings (infrastructure layer).
 
-## Phase 08 — PDF compression engine
+## Phase 09 — PDF compression engine
 
 - PDF optimization pipeline behind the same service interface.
 - Unit tests with fixture PDFs.
 
-## Phase 09 — Smart compression refinements
+## Phase 10 — Smart compression refinements
 
 - Smart mode (auto quality selection) and target file size (KB/MB).
 - UI already exposes the disabled Target File Size radio — enable it here.
 
-## Phase 10 — Batch processing & folder scanning
+## Phase 11 — Batch processing & folder scanning
 
 - Real processing UI wiring, queue management, cancellation,
   per-file error handling.
 
-## Phase 11 — Hardening, packaging & release
+## Phase 12 — Hardening, packaging & release
 
 - Performance pass, edge-case tests, PyInstaller packaging for Windows,
   user guide finalization.

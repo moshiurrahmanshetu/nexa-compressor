@@ -7,7 +7,7 @@ All pages are UI shells; compression engines arrive in later phases.
 from __future__ import annotations
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QCloseEvent
+from PySide6.QtGui import QCloseEvent, QIcon
 from PySide6.QtWidgets import (
     QHBoxLayout,
     QMainWindow,
@@ -65,6 +65,12 @@ class MainWindow(QMainWindow):
         self.setWindowTitle(self._config.window_title)
         self.setMinimumSize(MIN_WINDOW_WIDTH, MIN_WINDOW_HEIGHT)
         self.resize(DEFAULT_WINDOW_WIDTH, DEFAULT_WINDOW_HEIGHT)
+        icon_path = (
+            self._config.project_root
+            / "resources" / "icons" / "nexa_compressor.ico"
+        )
+        if icon_path.is_file():
+            self.setWindowIcon(QIcon(str(icon_path)))
 
     def _build_ui(self) -> None:
         central = QWidget()

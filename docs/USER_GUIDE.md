@@ -31,6 +31,13 @@ deactivate
 
 ## 3. Launch Nexa Compressor
 
+**Desktop shortcut (recommended):** run once —
+`powershell -ExecutionPolicy Bypass -File scripts\create_desktop_shortcut.ps1`
+— then double-click **Nexa Compressor** on the Desktop or in the Start
+Menu. No terminal window appears. For diagnostics use
+`scripts\launch_nexa_console.bat` which keeps the console open.
+The app still requires the project `.venv`; it is not a standalone EXE.
+
 With the environment activated:
 
 ```powershell
@@ -61,7 +68,7 @@ cannot be resized below 1000×650 px.
   Press **Start Batch** — a progress bar shows the current file and
   each encoding attempt; when done, a summary reports successes/failures,
   space saved, target vs actual size and quality used, and
-  **Open Output Folder** launches Explorer. Files are written as
+  **Open Output Folder** launches Explorer. Select a completed job in the Batch Jobs table and press **Preview Result** for a side-by-side before/after view with zoom/pan and a metadata/savings panel. Files are written as
   `name_compressed.ext` (with `_1`, `_2`… if needed) — originals are never
   modified or overwritten. Use **Add Folder** (multi-select) plus the
   *Include subfolders* checkbox to import whole directories; the **Batch

@@ -1,5 +1,29 @@
 # Changelog
 
+## [Unreleased] — Phase 07: Preview, Comparison & Desktop Launcher
+
+### Added
+
+- `app/desktop/components/image_preview.py`: `load_preview_pixmap`
+  (Pillow thumbnail ≤1600px, alpha-aware), `PreviewLoader` QRunnable
+  (off-GUI-thread decode), `ZoomableGraphicsView` (wheel zoom, drag-pan,
+  fit/100%), `ImagePreviewWidget`, `ComparisonView` (side-by-side
+  original/compressed), `ImageInfoPanel` (sizes, dims, savings, target
+  info), `PreviewDialog`.
+- Image page: "Preview Result" button enabled for completed jobs with
+  existing output; opens before/after dialog.
+- Application icon `resources/icons/nexa_compressor.ico` (multi-size
+  16–256) + `scripts/generate_icon.py`; window icon set in MainWindow.
+- `scripts/launch_nexa.bat` (pythonw, no console), `launch_nexa_console.bat`
+  (diagnostic), `create_desktop_shortcut.ps1` (Desktop + Start Menu).
+- 19 new tests (`tests/test_preview.py`).
+
+### Notes
+
+- Interactive before/after slider not implemented — side-by-side view
+  provided instead (documented limitation).
+- App still requires the project `.venv`; this is a launcher, not an EXE.
+
 ## [Unreleased] — Phase 06: Batch Processing, Folder Import & Job Management
 
 ### Added

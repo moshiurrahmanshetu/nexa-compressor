@@ -29,7 +29,8 @@ Nexa Compressor uses a layered, modular architecture with a strict rule:
   - `drop_zone.py` — `FileDropZone`: drag-and-drop target, scan-results
     table (name/format/size/status/details), summary counts, Rescan,
     remove/clear. Delegates validation to `FileScanner`; emits signals only.
-  - `compression_worker.py` — `CompressionWorker` (QRunnable): runs
+  - `image_preview.py` — preview pipeline: `load_preview_pixmap` (Pillow thumbnail), `PreviewLoader` worker, `ZoomableGraphicsView`, `ImagePreviewWidget`, `ComparisonView`, `ImageInfoPanel`, `PreviewDialog`.
+- `compression_worker.py` — `CompressionWorker` (QRunnable): runs
     `ImageEngine` inside `QThreadPool`, emits progress/result signals.
   - `empty_state.py` — centered placeholder for empty lists.
 - `theme.py` — `Theme` enum + dark/light QSS applied via
@@ -58,6 +59,14 @@ contain compression algorithms.
   verified native JPEG/PNG/WebP/**AVIF** codecs on Windows/Python 3.12.
   libvips was evaluated but rejected: heavier native dependency, harder
   packaging, and Pillow already covers every required codec.
+
+### `scripts/` + `resources/`
+
+- `scripts/launch_nexa.bat` — pythonw launcher (no console).
+- `scripts/launch_nexa_console.bat` — diagnostic console launcher.
+- `scripts/create_desktop_shortcut.ps1` — Desktop + Start Menu shortcuts.
+- `scripts/generate_icon.py` — regenerates the app ICO.
+- `resources/icons/nexa_compressor.ico` — multi-size app icon.
 
 ### `app/services/` — Application services
 
