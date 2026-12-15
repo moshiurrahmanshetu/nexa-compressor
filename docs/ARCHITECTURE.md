@@ -45,7 +45,7 @@ contain compression algorithms.
 
 ### `app/engines/` — Processing engines (Qt-free)
 
-- `pdf_engine/` — pikepdf/qpdf structural PDF optimization: presets→save kwargs, encrypted-PDF detection, temp+atomic output with reopen validation.
+- `pdf_engine/` — pikepdf/qpdf structural PDF optimization: presets→save kwargs; `image_optimizer.py` recompresses embedded JPEG/JPX images in place via Pillow, encrypted-PDF detection, temp+atomic output with reopen validation.
 - `image_engine/` — Pillow-based image compression:
   - `settings.py` — `CompressionMode`, `ImageCompressionSettings`
     (quality, output format, JPEG background color).

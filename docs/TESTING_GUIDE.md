@@ -29,6 +29,7 @@ pytest
 | Scan UI | Image/PDF pages reject wrong category; summary counts; remove/clear/rescan update state |
 | Image engine | All codecs (incl. AVIF — verified available); Standard/Custom quality; all conversion pairs; dimensions/alpha/EXIF/ICC preserved; honest savings math; output safety (no overwrite, temp cleanup, collision-proof, originals untouched); batch continues after failures |
 | Compression UI | Start enable/disable logic; invalid files excluded; progress + summary; worker runs off GUI thread |
+| PDF image opt | Embedded JPEG recompression on image-heavy PDF; shared-image dedupe; disabled path; custom quality; output reopens with pages+XObjects intact; originals unchanged |
 | PDF engine | All presets on reportlab PDFs; validation (missing/invalid/empty/encrypted); page count + MediaBox preserved; honest no-reduction; no-overwrite/collision/temp-cleanup; batch API |
 | Preview/launcher | Preview loading (all formats, alpha, large, corrupt, missing), comparison/info widgets, dialog missing-output, icon/launcher/shortcut assets, window icon set |
 | Batch/folders | FolderScanner recursive/non-recursive, missing dirs, dedupe; BatchProcessor success/mixed/cancel/retry/no-dup/mirror/flat/originals/target-mode/empty |

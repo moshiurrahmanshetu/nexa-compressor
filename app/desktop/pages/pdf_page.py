@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (
     QProgressBar,
     QPushButton,
     QRadioButton,
+    QSpinBox,
     QVBoxLayout,
     QWidget,
 )
@@ -131,7 +132,20 @@ class PdfPage(BasePage):
         self.custom_meta.setToolTip(
             "Removing metadata may invalidate digital signatures."
         )
-        for w in (self.custom_streams, self.custom_flate, self.custom_meta):
+        self.custom_images = QCheckBox("Optimize embedded images")
+        self.custom_images.setChecked(True)
+        self.custom_images.setToolTip(
+            "Recompress JPEG/JPEG2000 images inside the PDF."
+        )
+        custom_layout.addWidget(QLabel("JPEG quality:"))
+        self.custom_quality = QSpinBox()
+        self.custom_quality.setRange(1, 100)
+        self.custom_quality.setValue(80)
+        self.custom_quality.setEnabled(self.custom_images.isChecked())
+        self.custom_images.toggled.connect(self.custom_quality.setEnabled)
+        custom_layout.addWidget(self.custom_quality)
+        for w in (self.custom_streams, self.custom_flate, self.custom_meta,
+                  self.custom_images):
             custom_layout.addWidget(w)
         custom_layout.addStretch(1)
         self.custom_box.setVisible(False)
@@ -236,6 +250,8 @@ class PdfPage(BasePage):
             object_streams=self.custom_streams.isChecked(),
             recompress_flate=self.custom_flate.isChecked(),
             remove_metadata=self.custom_meta.isChecked(),
+            optimize_images=self.custom_images.isChecked(),
+            image_quality=self.custom_quality.value(),
         )
 
     def _start_compression(self) -> None:
@@ -295,6 +311,27 @@ class PdfPage(BasePage):
             lines.append(
                 f"{tag}: {r.source_path.name} — {r.error_message}"
             )
+        for r in ok:
+            detail = []
+            if r.images_optimized:
+                detail.append(f"{r.images_optimized} image(s) recompressed")
+            if r.images_skipped:
+                detail.append(f"{r.images_skipped} image(s) skipped")
+            if detail:
+                lines.append(
+                    f"{r.source_path.name}: " + "; ".join(detail)
+                    + f" — methods: {', '.join(r.methods)}"
+                )
+            if r.status == PDFStatus.OUTPUT_LARGER:
+                lines.append(
+                    f"{r.source_path.name}: output is LARGER than the "
+                    "original — keep the source file instead."
+                )
+            elif r.status == PDFStatus.NO_REDUCTION:
+                lines.append(
+                    f"{r.source_path.name}: optimized, but no size "
+                    "reduction was achieved."
+                )
         first_out = next((r.output_path for r in ok if r.output_path), None)
         if first_out:
             self._output_dir_to_open = str(first_out.parent)

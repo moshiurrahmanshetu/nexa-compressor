@@ -78,9 +78,14 @@ cannot be resized below 1000×650 px.
 - **PDF Compressor (working):** select valid PDFs, pick a preset
   (Recommended / High Compression / Maximum Quality / Custom with
   object-stream, stream-recompression and metadata-removal options) and
-  press **Start Compression**. Output is structurally optimized via
-  qpdf — text, fonts, images and page layout are preserved; embedded
-  images are not recompressed. Encrypted PDFs report "Password
+  press **Start Compression**. Output is optimized via qpdf plus
+  embedded JPEG/JPEG2000 image recompression (Recommended/High
+  Compression/Maximum all apply it; Custom exposes an "Optimize embedded
+  images" toggle and JPEG quality). Text, fonts, vector graphics, image
+  placement, masks and page layout are preserved. Image types that
+  cannot be safely recompressed are skipped and reported. The summary
+  shows exactly which methods ran and honestly reports when no size
+  reduction (or a larger output) occurred. Encrypted PDFs report "Password
   Required". See the summary for per-file savings and open the output
   folder when done.
 - **Settings:** change theme, set a default output directory, and choose

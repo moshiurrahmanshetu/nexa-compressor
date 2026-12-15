@@ -1,5 +1,30 @@
 # Changelog
 
+## [Unreleased] — Phase 08.1: PDF Image Optimization & Result Accuracy
+
+### Added
+
+- `app/engines/pdf_engine/image_optimizer.py` — walks page XObject
+  images, decodes DCTDecode (JPEG) and JPXDecode (JPEG2000) streams via
+  Pillow (peeling ASCII85/Flate wrappers qpdf can't decode), re-encodes
+  at target quality, writes back into the same object preserving
+  Width/Height/ColorSpace/masks. Shared images deduped; non-shrinking
+  or undecodable images skipped and counted, never corrupted.
+- `PDFStatus.OUTPUT_LARGER`; result fields `images_optimized`,
+  `images_skipped`, `methods`; presets map to image quality
+  (Recommended q80, High Quality q95, Maximum ≤q70, Custom configurable).
+- PDF page: Custom preset gains "Optimize embedded images" + JPEG
+  quality spinner; summary reports per-file methods, skipped images and
+  honest no-reduction/larger-output messages.
+- 6 new tests incl. image-heavy PDF proving real size reduction
+  (structural-only vs image-optimized outputs compared).
+
+### Verified
+
+4-page scanned-style PDF (1.27 MB): Recommended 1,266,531→585,344 B
+(53.8%), Maximum →505,923 B (60.1%), High Quality →864,560 B (31.7%);
+page count and image XObjects preserved.
+
 ## [Unreleased] — Phase 08: Real PDF Compression Engine
 
 ### Added

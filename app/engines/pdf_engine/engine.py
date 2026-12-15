@@ -115,6 +115,24 @@ class PDFEngine:
                     )
                 result.warnings = warnings
 
+                # --- Embedded image optimization (Phase 08.1) ----------
+                img_quality = settings.effective_image_quality()
+                if img_quality is not None:
+                    from app.engines.pdf_engine.image_optimizer import (
+                        optimize_pdf_images,
+                    )
+
+                    stats = optimize_pdf_images(pdf, quality=img_quality)
+                    result.images_optimized = stats.optimized
+                    result.images_skipped = stats.skipped
+                    if stats.optimized:
+                        result.methods.append(
+                            f"image recompression q{img_quality} "
+                            f"({stats.optimized} image(s))"
+                        )
+                    for note in stats.notes[:3]:
+                        result.warnings.append(note)
+
                 # --- Save via temp + atomic move -----------------------
                 tmp = dest.with_name(f".nexa_tmp_{uuid.uuid4().hex}.pdf")
                 try:
@@ -144,7 +162,14 @@ class PDFEngine:
                 if result.original_size else 0.0
             )
             result.validation_ok = True
-            if result.bytes_saved <= 0:
+            result.methods.insert(0, "qdf structural optimization")
+            if result.bytes_saved < 0:
+                result.status = PDFStatus.OUTPUT_LARGER
+                result.warnings.append(
+                    "Output is larger than the original — consider keeping "
+                    "the source file instead."
+                )
+            elif result.bytes_saved == 0:
                 result.status = PDFStatus.NO_REDUCTION
                 result.warnings.append(
                     "Output is not smaller than the original."

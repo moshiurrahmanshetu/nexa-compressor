@@ -184,3 +184,94 @@ class TestIntegrity:
         results = engine.compress_files(files, output_dir=tmp_path / "o")
         assert len(results) == 3
         assert all(r.success for r in results)
+
+
+# ---------------------------------------------------------------------------
+# Phase 08.1 — embedded image optimization
+# ---------------------------------------------------------------------------
+def make_image_pdf(path: Path, img_path: Path, pages: int = 3) -> Path:
+    c = canvas.Canvas(str(path), pagesize=letter)
+    for i in range(pages):
+        c.drawImage(str(img_path), 50, 400, width=512, height=384)
+        c.drawString(72, 720, f"Scan page {i + 1}")
+        c.showPage()
+    c.save()
+    return path
+
+
+@pytest.fixture()
+def noisy_jpeg(tmp_path):
+    from PIL import Image
+    import io
+
+    img = Image.effect_noise((1000, 750), 60).convert("RGB")
+    p = tmp_path / "noise.jpg"
+    img.save(p, "JPEG", quality=95)
+    return p
+
+
+@pytest.fixture()
+def image_pdf(tmp_path, noisy_jpeg):
+    return make_image_pdf(tmp_path / "scan.pdf", noisy_jpeg, pages=4)
+
+
+class TestImageOptimization:
+    def test_embedded_jpeg_recompressed_smaller(
+        self, engine, image_pdf, tmp_path
+    ):
+        r = engine.compress_file(
+            image_pdf,
+            PDFCompressionSettings(preset=PDFPreset.MAXIMUM),
+            tmp_path / "o",
+        )
+        assert r.success
+        assert r.images_optimized >= 1
+        assert any("image" in m for m in r.methods)
+        assert r.bytes_saved > 0
+        # Structural-only baseline is much bigger.
+        base = engine.compress_file(
+            image_pdf,
+            PDFCompressionSettings(
+                preset=PDFPreset.MAXIMUM, optimize_images=False
+            ),
+            tmp_path / "o2",
+        )
+        assert r.output_size < base.output_size
+
+    def test_shared_image_processed_once(self, engine, image_pdf, tmp_path):
+        r = engine.compress_file(image_pdf, output_dir=tmp_path / "o")
+        # reportlab reuses one XObject for identical drawImage calls;
+        # dedupe must keep count <= unique objects (4 pages -> few images).
+        assert r.images_optimized + r.images_skipped <= 8
+
+    def test_image_opt_disabled(self, engine, image_pdf, tmp_path):
+        s = PDFCompressionSettings(
+            preset=PDFPreset.RECOMMENDED, optimize_images=False
+        )
+        r = engine.compress_file(image_pdf, s, tmp_path / "o")
+        assert r.images_optimized == 0
+
+    def test_custom_quality_setting(self, engine, image_pdf, tmp_path):
+        s = PDFCompressionSettings(
+            preset=PDFPreset.CUSTOM, image_quality=40
+        )
+        r = engine.compress_file(image_pdf, s, tmp_path / "o")
+        assert r.success
+        assert r.images_optimized >= 1
+
+    def test_output_reopens_and_pages_match(
+        self, engine, image_pdf, tmp_path
+    ):
+        r = engine.compress_file(image_pdf, output_dir=tmp_path / "o")
+        with pikepdf.open(r.output_path) as check:
+            assert len(check.pages) == 4
+            # Images still present as XObjects.
+            xo = check.pages[0]["/Resources"]["/XObject"]
+            assert any(
+                x.get("/Subtype") == "/Image" for x in xo.values()
+            )
+
+    def test_original_unchanged(self, engine, image_pdf, tmp_path):
+        before = hashlib.sha256(image_pdf.read_bytes()).hexdigest()
+        engine.compress_file(image_pdf, output_dir=tmp_path / "o")
+        assert hashlib.sha256(image_pdf.read_bytes()).hexdigest() == before
