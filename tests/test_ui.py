@@ -411,8 +411,16 @@ class TestImageCompressionUI:
             image_page.drop_zone.clear()
             image_page.output_edit.clear()
 
-    def test_target_size_mode_stays_disabled(self, image_page):
-        assert image_page.mode_target.isEnabled() is False
+    def test_target_size_mode_enabled_with_controls(self, image_page):
+        """Phase 05: Target File Size is functional with its own controls."""
+        assert image_page.mode_target.isEnabled() is True
+        image_page.mode_target.setChecked(True)
+        try:
+            # Offscreen: check the hidden flag, not isVisible().
+            assert not image_page.target_widget.isHidden()
+        finally:
+            image_page.mode_standard.setChecked(True)
+        assert image_page.target_widget.isHidden()
 
     def test_custom_mode_toggles_quality(self, image_page):
         image_page.mode_custom.setChecked(True)

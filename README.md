@@ -16,11 +16,11 @@ later phases will extend with real compression features.
 All processing will run **fully offline**. No cloud service, online API,
 account system, or internet connection is required.
 
-> **Status:** Phase 04 complete — real image compression (JPG/JPEG, PNG,
-> WebP, AVIF in both directions) via a Qt-free Pillow engine, with
-> Standard/Custom modes, format conversion, EXIF/ICC/alpha handling and
-> safe non-destructive output. PDF compression is not implemented yet;
-> its Start button remains disabled.
+> **Status:** Phase 05 complete — real image compression (JPG/JPEG, PNG,
+> WebP, AVIF) plus **Smart Target File Size** mode: specify a size in
+> KB/MB and the engine binary-searches quality to hit it (or honestly
+> reports Best Possible). PDF compression is not implemented yet; its
+> Start button remains disabled.
 
 ## Technology stack
 
@@ -100,8 +100,13 @@ and do not require a visible display.
 ## Features (Phase 04)
 
 - **Image compression (working):** select valid images → choose output
-  format (Original/JPG/PNG/WebP/AVIF), mode (Standard/Custom) and quality
-  → compress off the UI thread with live progress → summary + open-folder.
+  format (Original/JPG/PNG/WebP/AVIF), mode (Standard / Custom quality /
+  Target File Size in KB or MB) → compress off the UI thread with live
+  progress → summary + open-folder.
+- Smart target-size search: bounded binary search over quality measuring
+  real encoded sizes; PNG uses max-effort lossless; unreachable targets
+  are reported honestly as "Best Possible", already-small files as
+  "Already Met".
 - Pillow backend with verified JPEG/PNG/WebP/AVIF codecs; EXIF orientation
   correction, ICC profile preservation, transparency kept for PNG/WebP/
   AVIF, configurable background for JPEG output.

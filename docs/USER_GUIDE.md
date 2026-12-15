@@ -55,9 +55,13 @@ cannot be resized below 1000×650 px.
   *Compression Mode* (Standard defaults, or Custom with a 1–100 quality
   slider for lossy formats; PNG always stays lossless), an output folder,
   and optionally a *JPEG background* color used when flattening transparent
-  images to JPG. Press **Start Compression** — a progress bar shows the
-  current file; when done, a summary reports successes/failures and space
-  saved, and **Open Output Folder** launches Explorer. Files are written as
+  images to JPG. **Target File Size** mode lets you enter a size in KB or MB
+  plus min/max quality — the engine searches for the highest quality that
+  fits (PNG stays lossless and may report "Best Possible" honestly).
+  Press **Start Compression** — a progress bar shows the current file and
+  each encoding attempt; when done, a summary reports successes/failures,
+  space saved, target vs actual size and quality used, and
+  **Open Output Folder** launches Explorer. Files are written as
   `name_compressed.ext` (with `_1`, `_2`… if needed) — originals are never
   modified or overwritten.
 - **PDF Compressor:** same selection/validation UI, but compression is not

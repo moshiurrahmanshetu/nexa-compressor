@@ -29,6 +29,7 @@ pytest
 | Scan UI | Image/PDF pages reject wrong category; summary counts; remove/clear/rescan update state |
 | Image engine | All codecs (incl. AVIF — verified available); Standard/Custom quality; all conversion pairs; dimensions/alpha/EXIF/ICC preserved; honest savings math; output safety (no overwrite, temp cleanup, collision-proof, originals untouched); batch continues after failures |
 | Compression UI | Start enable/disable logic; invalid files excluded; progress + summary; worker runs off GUI thread |
+| Target size | Settings validation (zero/negative/bad unit/bad quality); achievable, impossible and already-met JPEG cases; quality ceiling probe; attempt budget; WebP/AVIF/PNG paths; PNG never silently converts; transparency kept; no false success; no overwrites; attempt callback |
 
 Note: the `window` fixture in `tests/test_ui.py` is module-scoped — each
 stylesheet polish offscreen is slow, so one shared window keeps the suite

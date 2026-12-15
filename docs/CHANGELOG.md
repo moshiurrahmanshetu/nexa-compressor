@@ -1,5 +1,30 @@
 # Changelog
 
+## [Unreleased] — Phase 05: Smart Target File Size Compression
+
+### Added
+
+- `ImageEngine.compress_to_target_size()` — bounded binary search over
+  quality for JPEG/WebP/AVIF; candidates always encoded from the same
+  decoded original (no cumulative degradation); actual encoded size via
+  in-memory buffers decides success; configurable `max_attempts` (default 10).
+- PNG path: single maximum-effort lossless encode; honestly reports
+  `BEST_POSSIBLE` when the target can't be met — never silently converts.
+- New statuses: `ALREADY_MET` (source ≤ target → lossless copy/single
+  encode, zero quality loss) and `BEST_POSSIBLE` (target unreachable →
+  smallest output saved, honest explanation).
+- Settings: `target_size_value`/`target_size_unit` (KB/MB, 1 KB = 1024 B),
+  `min_quality`, `max_quality`, `max_attempts`, `validate()`.
+- Result fields: `target_size_bytes`, `attempts`, `final_quality`,
+  `target_achieved`, `explanation`, `width`/`height`.
+- UI: Target File Size radio enabled; target controls (value, KB/MB,
+  min/max quality) shown only in that mode; Start validates settings;
+  live attempt reporting (attempt #, quality, candidate size); summary
+  shows target/actual/quality/attempts/achieved per file.
+- 25 new tests (`tests/test_target_size.py`) covering validation,
+  achievable/impossible/already-met cases, attempt budgets, PNG honesty,
+  transparency, safety and callbacks.
+
 ## [Unreleased] — Phase 04: Real Image Compression Engine
 
 ### Added

@@ -47,10 +47,13 @@ contain compression algorithms.
 - `image_engine/` — Pillow-based image compression:
   - `settings.py` — `CompressionMode`, `ImageCompressionSettings`
     (quality, output format, JPEG background color).
-  - `engine.py` — `ImageEngine.compress_file()` / `compress_images()`.
-    Handles decode, EXIF orientation, ICC profiles, alpha flattening for
-    JPEG, per-format encode params, and safe output (unique names,
-    temp-file-then-atomic-move). Returns `CompressionResult`.
+  - `engine.py` — `ImageEngine.compress_file()` / `compress_images()` /
+    `compress_to_target_size()`. Handles decode, EXIF orientation, ICC
+    profiles, alpha flattening for JPEG, per-format encode params, and
+    safe output (unique names, temp-file-then-atomic-move). Target-size
+    mode runs a bounded binary search over quality measuring real encoded
+    sizes (PNG: single max-effort lossless encode). Returns
+    `CompressionResult`.
 - Backend decision: **Pillow 13** — pure-Python wheels, no system DLLs,
   verified native JPEG/PNG/WebP/**AVIF** codecs on Windows/Python 3.12.
   libvips was evaluated but rejected: heavier native dependency, harder
@@ -78,6 +81,10 @@ never on `desktop`.
 
 Plain Python dataclasses/enums, no Qt types, no I/O side effects:
 
+- `compression.py` — `CompressionResult`/`CompressionStatus`
+  (Success, Best Possible, Already Met, Failed) with honest savings math
+  and target-size fields (target bytes, attempts, final quality,
+  target_achieved, explanation, dimensions).
 - `file_info.py` — `FileCategory` (Image/PDF/Unknown), `ValidationStatus`
   (Valid, Unsupported, Missing, Unreadable, Invalid Format, Duplicate,
   Empty) and `ScannedFile` (path, name, extension, detected format,

@@ -42,28 +42,36 @@
 - UI: worker-thread processing, progress, summary, open-folder.
 - Target File Size remains disabled (Phase 07).
 
-## Phase 05 — Core domain models & services skeleton
+## Phase 05 — Smart target-size compression ✅
+
+- `compress_to_target_size()`: bounded binary-search quality optimization
+  for JPEG/WebP/AVIF measuring real encoded sizes; PNG max-effort lossless
+  with honest BEST_POSSIBLE reporting; ALREADY_MET shortcut.
+- Target settings (KB/MB, min/max quality, attempt budget) + validation.
+- UI target controls, attempt-level progress, target-aware summary.
+
+## Phase 06 — Core domain models & services skeleton
 
 - Data models: compression job, file item, result, settings.
 - Service interfaces for image/PDF engines (no engine code yet).
 - SQLite schema for history/settings (infrastructure layer).
 
-## Phase 06 — PDF compression engine
+## Phase 07 — PDF compression engine
 
 - PDF optimization pipeline behind the same service interface.
 - Unit tests with fixture PDFs.
 
-## Phase 07 — Smart & target-size compression
+## Phase 08 — Smart compression refinements
 
 - Smart mode (auto quality selection) and target file size (KB/MB).
 - UI already exposes the disabled Target File Size radio — enable it here.
 
-## Phase 08 — Batch processing & folder scanning
+## Phase 09 — Batch processing & folder scanning
 
 - Real processing UI wiring, queue management, cancellation,
   per-file error handling.
 
-## Phase 09 — Hardening, packaging & release
+## Phase 10 — Hardening, packaging & release
 
 - Performance pass, edge-case tests, PyInstaller packaging for Windows,
   user guide finalization.

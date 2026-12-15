@@ -13,6 +13,7 @@ from PySide6.QtCore import QUrl, Qt
 from PySide6.QtGui import QColor, QDesktopServices
 from PySide6.QtWidgets import (
     QComboBox,
+    QDoubleSpinBox,
     QFrame,
     QHBoxLayout,
     QLabel,
@@ -145,13 +146,50 @@ class ImagePage(BasePage):
         self.mode_target = QRadioButton("Target File Size")
         self.mode_custom = QRadioButton("Custom Compression")
         self.mode_standard.setChecked(True)
-        # Target-size compression is Phase 05 — visible but disabled.
-        self.mode_target.setEnabled(False)
-        self.mode_target.setToolTip("Available in a future phase.")
         for radio in (self.mode_standard, self.mode_target, self.mode_custom):
             modes_row.addWidget(radio)
         modes_row.addStretch(1)
         mode_layout.addLayout(modes_row)
+
+        # --- Target size controls (Phase 05) ------------------------------
+        self.target_widget = QWidget()
+        self.target_widget.setVisible(False)
+        self.target_row = QHBoxLayout(self.target_widget)
+        self.target_row.setSpacing(10)
+        self.target_row.setContentsMargins(0, 4, 0, 0)
+
+        self.target_value = QDoubleSpinBox()
+        self.target_value.setRange(0.1, 999999.0)
+        self.target_value.setDecimals(1)
+        self.target_value.setValue(100.0)
+        self.target_value.setSuffix("")
+        self.target_row.addWidget(self.target_value)
+
+        self.target_unit = QComboBox()
+        self.target_unit.addItems(["KB", "MB"])
+        self.target_row.addWidget(self.target_unit)
+
+        self.target_min_q = QSpinBox()
+        self.target_min_q.setRange(1, 100)
+        self.target_min_q.setValue(10)
+        self.target_min_q.setToolTip("Lowest quality the search may use")
+        self.target_row.addWidget(QLabel("min q"))
+        self.target_row.addWidget(self.target_min_q)
+
+        self.target_max_q = QSpinBox()
+        self.target_max_q.setRange(1, 100)
+        self.target_max_q.setValue(95)
+        self.target_max_q.setToolTip("Highest quality the search may use")
+        self.target_row.addWidget(QLabel("max q"))
+        self.target_row.addWidget(self.target_max_q)
+
+        self.target_info = QLabel(
+            "Exact targets can't be guaranteed — the engine reports the "
+            "best achievable result honestly."
+        )
+        self.target_info.setObjectName("muted")
+        self.target_row.addWidget(self.target_info, stretch=1)
+        mode_layout.addWidget(self.target_widget)
 
         custom_row = QHBoxLayout()
         custom_row.setSpacing(10)
@@ -177,11 +215,13 @@ class ImagePage(BasePage):
 
         self.mode_standard.toggled.connect(self._on_mode_changed)
         self.mode_custom.toggled.connect(self._on_mode_changed)
+        self.mode_target.toggled.connect(self._on_mode_changed)
 
         mode_note = QLabel(
             "Standard uses per-format defaults (JPEG/WebP q85, AVIF q65, "
             "PNG lossless). Custom applies your quality to lossy formats — "
-            "PNG stays lossless. Target File Size arrives in a future phase."
+            "PNG stays lossless. Target File Size searches for the highest "
+            "quality that fits your requested size."
         )
         mode_note.setObjectName("muted")
         mode_note.setWordWrap(True)
@@ -271,9 +311,17 @@ class ImagePage(BasePage):
 
     def _update_start_state(self) -> None:
         has_valid = bool(self.drop_zone.valid_files)
-        self.start_button.setEnabled(has_valid)
-        if has_valid:
+        settings_ok = True
+        if self.mode_target.isChecked():
+            settings_ok = self._build_settings().validate() is None
+        enabled = has_valid and settings_ok
+        self.start_button.setEnabled(enabled)
+        if enabled:
             self.start_button.setToolTip("")
+        elif has_valid:
+            self.start_button.setToolTip(
+                "Fix the target size settings to enable compression."
+            )
         else:
             self.start_button.setToolTip(
                 "Select at least one valid image to enable compression."
@@ -281,8 +329,9 @@ class ImagePage(BasePage):
 
     def _on_mode_changed(self) -> None:
         custom = self.mode_custom.isChecked()
-        self.quality_spin.setEnabled(custom)
-        # PNG is lossless — quality does not apply.
+        target = self.mode_target.isChecked()
+
+        # Quality spinner: Custom mode only, and not for PNG-only output.
         out_key = self.format_combo.currentData()
         png_only = out_key == "png"
         self.quality_spin.setEnabled(custom and not png_only)
@@ -292,6 +341,10 @@ class ImagePage(BasePage):
             )
         else:
             self.quality_spin.setToolTip("")
+
+        # Target controls visible only in Target File Size mode.
+        self.target_widget.setVisible(target)
+        self._update_start_state()
 
     def _update_bg_button(self) -> None:
         self.bg_button.setStyleSheet(
@@ -325,7 +378,9 @@ class ImagePage(BasePage):
     # Compression run
     # ------------------------------------------------------------------
     def _build_settings(self) -> ImageCompressionSettings:
-        if self.mode_custom.isChecked():
+        if self.mode_target.isChecked():
+            mode = CompressionMode.TARGET_SIZE
+        elif self.mode_custom.isChecked():
             mode = CompressionMode.CUSTOM
         else:
             mode = CompressionMode.STANDARD
@@ -334,6 +389,10 @@ class ImagePage(BasePage):
             quality=self.quality_spin.value(),
             output_format=self.format_combo.currentData() or "original",
             background_color=self._bg_color.name(),
+            target_size_value=self.target_value.value(),
+            target_size_unit=self.target_unit.currentText(),
+            min_quality=self.target_min_q.value(),
+            max_quality=self.target_max_q.value(),
         )
 
     def _start_compression(self) -> None:
@@ -341,8 +400,14 @@ class ImagePage(BasePage):
         if not files:
             return
 
-        out_text = self.output_edit.text().strip()
         settings = self._build_settings()
+        validation_error = settings.validate()
+        if validation_error:
+            self.status_label.setText(validation_error)
+            self.status_label.setVisible(True)
+            return
+
+        out_text = self.output_edit.text().strip()
         output_dir = Path(out_text) if out_text else None
 
         self.start_button.setEnabled(False)
@@ -357,6 +422,7 @@ class ImagePage(BasePage):
 
         worker = CompressionWorker(files, settings, output_dir)
         worker.signals.progress.connect(self._on_progress)
+        worker.signals.attempt.connect(self._on_attempt)
         worker.signals.finished.connect(self._on_finished)
         worker.signals.failed.connect(self._on_worker_failed)
         self._worker = worker
@@ -368,6 +434,12 @@ class ImagePage(BasePage):
     def _on_progress(self, done: int, total: int, name: str) -> None:
         self.progress_bar.setValue(done)
         self.status_label.setText(f"Processing {done + 1} of {total}: {name}")
+
+    def _on_attempt(self, attempt: int, quality, size: int) -> None:
+        q_text = f"q={quality}" if quality is not None else "lossless"
+        self.status_label.setText(
+            f"Attempt {attempt}: {q_text} → {human_readable_size(size)}"
+        )
 
     def _on_finished(self, results: list) -> None:
         self._last_results = results
@@ -385,10 +457,25 @@ class ImagePage(BasePage):
             f"Output: {human_readable_size(out)}  "
             f"(saved {human_readable_size(max(saved, 0))}).",
         ]
-        for r in failed[:5]:
-            lines.append(f"Failed: {r.source_path.name} — {r.error_message}")
-        if len(failed) > 5:
-            lines.append(f"…and {len(failed) - 5} more failure(s).")
+        target_mode = any(r.target_size_bytes for r in results)
+        if target_mode:
+            for r in results:
+                if r.status == CompressionStatus.FAILED:
+                    continue
+                tgt = human_readable_size(r.target_size_bytes)
+                q = f"q={r.final_quality}" if r.final_quality else "n/a"
+                flag = "Achieved" if r.target_achieved else "Best Possible"
+                lines.append(
+                    f"{r.source_path.name}: {human_readable_size(r.original_size)}"
+                    f" → {human_readable_size(r.output_size)} "
+                    f"(target {tgt}, {q}, {flag}, "
+                    f"{r.attempts} attempt(s)) — {r.explanation}"
+                )
+        else:
+            for r in failed[:5]:
+                lines.append(f"Failed: {r.source_path.name} — {r.error_message}")
+            if len(failed) > 5:
+                lines.append(f"…and {len(failed) - 5} more failure(s).")
 
         no_reduction = [
             r for r in ok if r.bytes_saved <= 0
