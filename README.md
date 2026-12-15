@@ -16,11 +16,11 @@ later phases will extend with real compression features.
 All processing will run **fully offline**. No cloud service, online API,
 account system, or internet connection is required.
 
-> **Status:** Phase 03 complete — desktop UI plus a working file scanner
-> that validates selections (existence, readability, extension and
-> magic-byte signatures for JPG/JPEG/PNG/WebP/AVIF/PDF) and reports
-> duplicates. Compression engines are NOT implemented yet; the Start
-> buttons on compressor pages remain disabled.
+> **Status:** Phase 04 complete — real image compression (JPG/JPEG, PNG,
+> WebP, AVIF in both directions) via a Qt-free Pillow engine, with
+> Standard/Custom modes, format conversion, EXIF/ICC/alpha handling and
+> safe non-destructive output. PDF compression is not implemented yet;
+> its Start button remains disabled.
 
 ## Technology stack
 
@@ -97,21 +97,23 @@ pytest --cov=app --cov-report=term-missing
 GUI tests run in Qt offscreen mode automatically (`QT_QPA_PLATFORM=offscreen`)
 and do not require a visible display.
 
-## Features (Phase 02)
+## Features (Phase 04)
 
-- Sidebar navigation: Dashboard, Image Compressor, PDF Compressor,
-  Compression History, Settings, About (collapsible to icons).
-- Dashboard with welcome section, placeholder statistics, quick actions and
-  an empty recent-activity state.
-- Image/PDF compressor pages with working drag-and-drop file selection,
-  browse buttons and output-folder pickers — compression itself disabled.
-- History page with search/filter UI and honest empty state.
-- Settings page: live light/dark theme switching, default output directory,
-  window size/position memory.
+- **Image compression (working):** select valid images → choose output
+  format (Original/JPG/PNG/WebP/AVIF), mode (Standard/Custom) and quality
+  → compress off the UI thread with live progress → summary + open-folder.
+- Pillow backend with verified JPEG/PNG/WebP/AVIF codecs; EXIF orientation
+  correction, ICC profile preservation, transparency kept for PNG/WebP/
+  AVIF, configurable background for JPEG output.
+- Safe output: `*_compressed` filenames with collision suffixes, originals
+  never modified, temp-file-then-atomic-move writes.
 - File scanner: validates dropped/browsed files (missing, empty, unreadable,
   unsupported, signature mismatch, duplicates) and shows per-file status,
   format, size and a live summary on the compressor pages.
 - Settings persisted to `data/settings.json`; logs in `logs/nexa.log`.
+
+> PDF compression, target-file-size mode, batch queue and history storage
+> are planned for later phases.
 
 ## Project layout
 

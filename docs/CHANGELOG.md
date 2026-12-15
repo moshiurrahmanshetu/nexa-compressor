@@ -1,5 +1,39 @@
 # Changelog
 
+## [Unreleased] — Phase 04: Real Image Compression Engine
+
+### Added
+
+- `app/engines/image_engine/` — Qt-free Pillow-based engine:
+  - `settings.py`: `CompressionMode` (Standard/Custom; Target Size reserved),
+    `ImageCompressionSettings` (quality, output format, JPEG background).
+  - `engine.py`: `ImageEngine.compress_file()` / `compress_images()`.
+- `CompressionResult`/`CompressionStatus` models with honest savings math
+  (bytes saved, percent saved — negative values reported truthfully).
+- Real codecs verified in Pillow 13.0.0: JPEG, PNG, WebP **and AVIF**
+  (native, no plugin needed).
+- Features: cross-format conversion, EXIF orientation correction,
+  ICC profile preservation, alpha preservation (PNG/WebP/AVIF),
+  configurable background flattening for JPEG, per-format quality
+  defaults (JPEG/WebP q85, AVIF q65, PNG lossless optimize).
+- Output safety: unique `_compressed` names with `_N` collision suffixes,
+  temp-file-then-atomic-move, empty-output validation, temp cleanup on
+  failure, originals never touched.
+- `CompressionWorker` (QRunnable + signals) — compression runs off the GUI
+  thread with live progress.
+- Image page wired end-to-end: Start enables with ≥1 valid file, progress
+  bar, per-file status, completion summary, "Open Output Folder" button,
+  unavailable codecs disabled in the format combo, quality spinner for
+  Custom mode, JPEG background picker, Target File Size stays disabled.
+- 37 new tests (`tests/test_image_engine.py` + UI wiring tests) covering
+  codecs, conversions, integrity, safety and UI behavior.
+
+### Changed
+
+- Image Compressor Start button now enables when valid files are selected
+  (was permanently disabled). PDF page unchanged — still disabled.
+- `requirements.txt` adds `Pillow>=11,<14`.
+
 ## [Unreleased] — Phase 03: File Scanner, Metadata & Validation
 
 ### Added

@@ -29,6 +29,8 @@ Nexa Compressor uses a layered, modular architecture with a strict rule:
   - `drop_zone.py` — `FileDropZone`: drag-and-drop target, scan-results
     table (name/format/size/status/details), summary counts, Rescan,
     remove/clear. Delegates validation to `FileScanner`; emits signals only.
+  - `compression_worker.py` — `CompressionWorker` (QRunnable): runs
+    `ImageEngine` inside `QThreadPool`, emits progress/result signals.
   - `empty_state.py` — centered placeholder for empty lists.
 - `theme.py` — `Theme` enum + dark/light QSS applied via
   `QApplication.setStyleSheet`.
@@ -39,6 +41,20 @@ Nexa Compressor uses a layered, modular architecture with a strict rule:
 
 UI classes must call into `app/services/` and `app/models/`; they must not
 contain compression algorithms.
+
+### `app/engines/` — Processing engines (Qt-free)
+
+- `image_engine/` — Pillow-based image compression:
+  - `settings.py` — `CompressionMode`, `ImageCompressionSettings`
+    (quality, output format, JPEG background color).
+  - `engine.py` — `ImageEngine.compress_file()` / `compress_images()`.
+    Handles decode, EXIF orientation, ICC profiles, alpha flattening for
+    JPEG, per-format encode params, and safe output (unique names,
+    temp-file-then-atomic-move). Returns `CompressionResult`.
+- Backend decision: **Pillow 13** — pure-Python wheels, no system DLLs,
+  verified native JPEG/PNG/WebP/**AVIF** codecs on Windows/Python 3.12.
+  libvips was evaluated but rejected: heavier native dependency, harder
+  packaging, and Pillow already covers every required codec.
 
 ### `app/services/` — Application services
 

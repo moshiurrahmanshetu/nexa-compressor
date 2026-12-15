@@ -49,15 +49,19 @@ cannot be resized below 1000×650 px.
   between dark and light themes instantly.
 - **Dashboard:** overview with placeholder statistics and quick-action
   cards that jump to the compressor pages.
-- **Image / PDF Compressor:** drag files onto the drop zone or use
-  *Browse*. Each file is validated instantly — the table shows its format,
-  size and status (Valid, Unsupported, Missing, Unreadable, Invalid Format,
-  Duplicate, Empty). The summary line counts valid/invalid files and total
-  size. Use *Remove Selected* to drop files, *Rescan* to re-validate after
-  files change, and *Clear All* to reset. Wrong-type files (e.g. a PDF on
-  the Image page) are flagged automatically. *Start Compression* is
-  disabled — engines arrive in a future phase. Selecting files never
-  modifies them.
+- **Image Compressor (working):** add images via drag & drop or *Browse* —
+  only files marked **Valid** are processed. Choose an *Output Format*
+  (Original/JPG/PNG/WebP/AVIF — unavailable codecs are greyed out), a
+  *Compression Mode* (Standard defaults, or Custom with a 1–100 quality
+  slider for lossy formats; PNG always stays lossless), an output folder,
+  and optionally a *JPEG background* color used when flattening transparent
+  images to JPG. Press **Start Compression** — a progress bar shows the
+  current file; when done, a summary reports successes/failures and space
+  saved, and **Open Output Folder** launches Explorer. Files are written as
+  `name_compressed.ext` (with `_1`, `_2`… if needed) — originals are never
+  modified or overwritten.
+- **PDF Compressor:** same selection/validation UI, but compression is not
+  implemented yet — *Start Compression* stays disabled.
 - **Settings:** change theme, set a default output directory, and choose
   whether the window remembers its size and position. Changes save
   automatically to `data\settings.json`.

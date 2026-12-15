@@ -306,16 +306,121 @@ class TestScanIntegration:
         zone.rescan()
         assert zone.results[0].status == ValidationStatus.INVALID_FORMAT
 
-    def test_start_button_still_disabled_after_scan(self, window, tmp_path):
+    def test_image_start_enabled_only_for_valid(self, window, tmp_path):
+        """Phase 04: image Start enables with >=1 valid file; PDF stays off."""
         page = window._pages["image"]
         f = tmp_path / "ok.png"
         f.write_bytes(PNG_BYTES)
         page.drop_zone.add_files([f])
         try:
-            assert page.start_button.isEnabled() is False
+            assert page.start_button.isEnabled() is True
             assert page.drop_zone.valid_files == [f.resolve()]
         finally:
             page.drop_zone.clear()
+        assert page.start_button.isEnabled() is False
+        # PDF compression is still not implemented.
+        assert window._pages["pdf"].start_button.isEnabled() is False
+
+
+# ---------------------------------------------------------------------------
+# Phase 04 — image compression UI wiring
+# ---------------------------------------------------------------------------
+class TestImageCompressionUI:
+    @pytest.fixture()
+    def image_page(self, window):
+        return window._pages["image"]
+
+    @staticmethod
+    def _wait_for(page, attr="_last_results", timeout_ms=15000):
+        """Process events until compression finishes or timeout."""
+        from PySide6.QtCore import QEventLoop, QTimer
+
+        loop = QEventLoop()
+        deadline = QTimer()
+        deadline.setSingleShot(True)
+        deadline.timeout.connect(loop.quit)
+        # Poll for completion flag.
+        timer = QTimer()
+        timer.timeout.connect(
+            lambda: loop.quit()
+            if getattr(page, attr, None)
+            else None
+        )
+        timer.start(50)
+        deadline.start(timeout_ms)
+        loop.exec()
+        timer.stop()
+
+    def test_start_disabled_without_valid_files(self, image_page):
+        image_page.drop_zone.clear()
+        assert image_page.start_button.isEnabled() is False
+
+    def test_start_enabled_with_valid_file(self, image_page, tmp_path):
+        from PIL import Image
+
+        f = tmp_path / "ui_test.png"
+        Image.new("RGB", (32, 32), (10, 200, 30)).save(f, "PNG")
+        image_page.drop_zone.add_files([f])
+        try:
+            assert image_page.start_button.isEnabled() is True
+        finally:
+            image_page.drop_zone.clear()
+        assert image_page.start_button.isEnabled() is False
+
+    def test_invalid_files_excluded_from_run(self, image_page, tmp_path):
+        from PIL import Image
+
+        good = tmp_path / "good.png"
+        Image.new("RGB", (32, 32)).save(good, "PNG")
+        bad = tmp_path / "bad.png"
+        bad.write_bytes(b"garbage")
+        image_page.drop_zone.add_files([good, bad])
+        try:
+            assert image_page.start_button.isEnabled() is True
+            image_page._start_compression()
+            self._wait_for(image_page)
+            results = image_page._last_results
+            # Only the valid file reached the engine.
+            assert len(results) == 1
+            assert results[0].success
+        finally:
+            image_page.drop_zone.clear()
+
+    def test_compression_produces_output_and_summary(self, image_page, tmp_path):
+        from PIL import Image
+
+        out_dir = tmp_path / "compressed"
+        image_page.output_edit.setText(str(out_dir))
+        f = tmp_path / "real.png"
+        Image.new("RGB", (64, 64), (200, 10, 10)).save(f, "PNG")
+
+        image_page.drop_zone.add_files([f])
+        try:
+            image_page._start_compression()
+            self._wait_for(image_page)
+            results = image_page._last_results
+            assert len(results) == 1 and results[0].success
+            assert results[0].output_path.is_file()
+            assert results[0].output_path.parent == out_dir
+            # Summary + open-folder button shown.
+            assert image_page.summary_label.isVisible() or (
+                image_page.summary_label.text() != ""
+            )
+            assert "succeeded" in image_page.summary_label.text()
+        finally:
+            image_page.drop_zone.clear()
+            image_page.output_edit.clear()
+
+    def test_target_size_mode_stays_disabled(self, image_page):
+        assert image_page.mode_target.isEnabled() is False
+
+    def test_custom_mode_toggles_quality(self, image_page):
+        image_page.mode_custom.setChecked(True)
+        try:
+            assert image_page.quality_spin.isEnabled() is True
+        finally:
+            image_page.mode_standard.setChecked(True)
+        assert image_page.quality_spin.isEnabled() is False
 
 
 # ---------------------------------------------------------------------------

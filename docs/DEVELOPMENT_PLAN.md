@@ -32,17 +32,21 @@
   (total/valid/invalid/size) with Rescan; wired into Image and PDF pages.
 - Start Compression buttons remain disabled — engines still pending.
 
-## Phase 04 — Core domain models & services skeleton
+## Phase 04 — Image compression engine ✅
+
+- Pillow backend (JPEG/PNG/WebP/AVIF codecs verified natively).
+- `app/engines/image_engine/` — Qt-free engine + settings model.
+- Standard/Custom modes, quality control, output-format conversion,
+  EXIF orientation, ICC profiles, transparency handling, JPEG background.
+- Safe output: unique names, temp-then-move, no overwrites.
+- UI: worker-thread processing, progress, summary, open-folder.
+- Target File Size remains disabled (Phase 07).
+
+## Phase 05 — Core domain models & services skeleton
 
 - Data models: compression job, file item, result, settings.
 - Service interfaces for image/PDF engines (no engine code yet).
 - SQLite schema for history/settings (infrastructure layer).
-
-## Phase 05 — Image compression engine
-
-- JPG/JPEG, PNG, WebP, AVIF support.
-- Quality/size controls, engine behind the service interface.
-- Unit tests with fixture images.
 
 ## Phase 06 — PDF compression engine
 
@@ -52,6 +56,7 @@
 ## Phase 07 — Smart & target-size compression
 
 - Smart mode (auto quality selection) and target file size (KB/MB).
+- UI already exposes the disabled Target File Size radio — enable it here.
 
 ## Phase 08 — Batch processing & folder scanning
 

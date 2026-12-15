@@ -26,7 +26,9 @@ pytest
 | Theme | Light/dark switching persists to settings; invalid theme rejected |
 | SettingsService | Defaults, JSON roundtrip, corrupt-file recovery, geometry persistence |
 | FileScanner | All 6 formats validate; unsupported ext, ext/content mismatch, empty, missing, directory, unreadable; uppercase/mixed-case/Bangla/space/unicode paths; category filtering; duplicates (exact, case-variant, `..` segments, same-name-different-dir) |
-| Scan UI | Image/PDF pages reject wrong category; summary counts; remove/clear/rescan update state; Start stays disabled after scanning |
+| Scan UI | Image/PDF pages reject wrong category; summary counts; remove/clear/rescan update state |
+| Image engine | All codecs (incl. AVIF — verified available); Standard/Custom quality; all conversion pairs; dimensions/alpha/EXIF/ICC preserved; honest savings math; output safety (no overwrite, temp cleanup, collision-proof, originals untouched); batch continues after failures |
+| Compression UI | Start enable/disable logic; invalid files excluded; progress + summary; worker runs off GUI thread |
 
 Note: the `window` fixture in `tests/test_ui.py` is module-scoped — each
 stylesheet polish offscreen is slow, so one shared window keeps the suite
@@ -58,7 +60,13 @@ pytest --cov=app --cov-report=term-missing
    Try a `.txt`, an empty file, a renamed fake `.jpg`, the same file twice,
    and a PDF on the Image page — all should be flagged correctly. *Rescan*
    re-validates after external changes; *Remove Selected* / *Clear All*
-   update the summary. *Start Compression* remains disabled.
+   update the summary.
+7. On the Image page with valid images selected, press **Start
+   Compression** — expected: progress bar advances per file (UI stays
+   responsive), then a summary shows succeeded/failed counts and space
+   saved; `*_compressed` files appear in the output folder; originals are
+   unchanged; re-running creates `_1`-suffixed names instead of
+   overwriting. The PDF page's Start button remains disabled.
 7. Resize below 1000×650 — expected: resizing stops at the minimum.
 8. Close the window — expected: process exits with code 0,
    `Application shutdown` in `logs/nexa.log`, and window position saved to
@@ -72,17 +80,17 @@ python -m app.core.application
 
 Must behave identically to `python main.py`.
 
-## Known limitations (Phase 03)
+## Known limitations (Phase 04)
 
-- No compression features exist yet — compressor pages validate inputs only
-  and their Start buttons are disabled by design.
-- Signature checks verify file *type*, not full integrity — a corrupt-but-
-  correctly-headed file may still pass (engines will validate later).
-- AVIF detection checks the `ftyp` major/compatible brands in the first
-  64 bytes; exotic brand layouts may be missed.
-- Duplicate detection is path-based (no content hashing) — two identical
-  files in different locations are NOT flagged as duplicates.
-- Image dimensions and PDF page counts are intentionally not extracted yet.
+- PDF compression is not implemented — its Start button stays disabled.
+- Target File Size mode is visible but disabled (Phase 07).
+- Processing is sequential per run — no batch queue/cancellation yet.
+- No compression history is recorded yet (SQLite phase).
+- Signature checks verify file *type*, not full integrity — engines may
+  still reject corrupt payloads (reported as per-file failures).
+- AVIF uses Pillow's native codec; very old AVIF variants may not decode.
+- "Original Format" output keeps the detected source format; formats
+  Pillow cannot decode (e.g. HEIC, BMP-in-AVIF) are rejected up front.
 - Dashboard statistics are placeholders; no real history data exists.
 - History search/filters are present but non-functional until the SQLite
   history phase.
