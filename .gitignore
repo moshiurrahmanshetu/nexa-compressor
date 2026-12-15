@@ -1,0 +1,29 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+.pytest_cache/
+.coverage
+coverage.xml
+htmlcov/
+dist/
+build/
+*.spec
+
+# Application data and logs (runtime artifacts, not source)
+data/*
+!data/.gitkeep
+logs/*
+!logs/.gitkeep
+
+# Environment / secrets
+.env
+*.local
+
+# OS / editor noise
+Thumbs.db
+.DS_Store
+.idea/
+.vscode/
